@@ -1,0 +1,31 @@
+{
+  "name": "lumora",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*",
+    "infra"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev -w @lumora/api",
+    "dev:web": "npm run dev -w @lumora/web",
+    "dev:mobile": "npm run start -w @lumora/mobile",
+    "build:web": "npm run build -w @lumora/web",
+    "synth": "npm run synth -w @lumora/infra",
+    "deploy": "npm run build:web && npm run deploy -w @lumora/infra",
+    "seed": "npm run seed -w @lumora/api"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

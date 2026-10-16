@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "Lumora",
+    "slug": "lumora",
+    "scheme": "lumora",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "app.lumora.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.lumora.mobile"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Lumora shares your location with your client while you are on the way to and at a shoot."
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

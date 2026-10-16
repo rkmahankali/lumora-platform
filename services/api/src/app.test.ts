@@ -1,0 +1,134 @@
+import { devToken, type Booking, type Creator } from '@lumora/shared';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app';
+import { devAuthenticate } from './dev-auth';
+import { MemoryRepo } from './memory-repo';
+import { loadSeedCreators } from './seed-data';
+
+const CLIENT = devToken('client@example.com', 'Casey Client');
+const CREATOR = devToken('creator@example.com', 'Robin Creator');
+const OTHER = devToken('other@example.com', 'Other');
+
+let repo: MemoryRepo;
+let app: ReturnType<typeof createApp>;
+
+async function call<T = any>(method: string, path: string, token?: string, body?: unknown) {
+  const res = await app.request(path, {
+    method,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, json: (await res.json()) as T };
+}
+
+async function becomeCreator(token: string) {
+  const res = await call<{ creator: Creator }>('PUT', '/me/creator', token, {
+    name: 'Robin Creator',
+    roles: ['photographer', 'videographer'],
+    city: 'London',
+    hourlyRatePence: 20_000,
+  });
+  return res.json.creator;
+}
+
+const bookingInput = (creatorId: string) => ({
+  occasion: 'wedding',
+  date: '2026-11-14',
+  startTime: '14:00',
+  hours: 3,
+  address: 'Kew Gardens, London',
+  crew: [{ creatorId, role: 'photographer' }],
+});
+
+beforeEach(() => {
+  repo = new MemoryRepo(loadSeedCreators());
+  app = createApp({ repo, authenticate: devAuthenticate, now: () => new Date('2026-10-16T12:00:00Z') });
+});
+
+describe('creators', () => {
+  it('loads the prototype seed and filters by city and role', async () => {
+    const all = await call<{ creators: Creator[] }>('GET', '/creators');
+    expect(all.json.creators.length).toBeGreaterThan(40);
+    const drone = await call<{ creators: Creator[] }>('GET', '/creators?city=london&role=drone');
+    expect(drone.json.creators.length).toBeGreaterThan(0);
+    expect(drone.json.creators.every((c) => c.city === 'London' && c.roles.includes('drone'))).toBe(true);
+  });
+
+  it('never exposes the owning account id', async () => {
+    const creator = await becomeCreator(CREATOR);
+    const res = await call('GET', `/creators/${creator.id}`);
+    expect(res.json.creator.ownerId).toBeUndefined();
+  });
+});
+
+describe('auth', () => {
+  it('requires sign-in for bookings', async () => {
+    expect((await call('GET', '/bookings')).status).toBe(401);
+  });
+});
+
+describe('booking lifecycle', () => {
+  it('runs request → accept → en route → shooting → editing → delivered → two-way ratings', async () => {
+    const creator = await becomeCreator(CREATOR);
+
+    const created = await call<{ booking: Booking }>('POST', '/bookings', CLIENT, bookingInput(creator.id));
+    expect(created.status).toBe(201);
+    const id = created.json.booking.id;
+    expect(created.json.booking.status).toBe('requested');
+    expect(created.json.booking.totalPence).toBe(60_000);
+
+    // The creator sees the invitation; strangers cannot.
+    expect((await call<{ bookings: Booking[] }>('GET', '/bookings', CREATOR)).json.bookings.map((b) => b.id)).toEqual([id]);
+    expect((await call('GET', `/bookings/${id}`, OTHER)).status).toBe(404);
+
+    expect((await call('POST', `/bookings/${id}/respond`, CREATOR, { response: 'accepted' })).json.booking.status).toBe('booked');
+
+    expect((await call('POST', `/bookings/${id}/status`, CREATOR, { status: 'shooting' })).status).toBe(409);
+    for (const status of ['en_route', 'shooting', 'editing', 'delivered']) {
+      if (status === 'en_route') {
+        await call('POST', `/bookings/${id}/status`, CREATOR, { status });
+        const loc = await call('POST', `/bookings/${id}/location`, CREATOR, { lat: 51.4787, lng: -0.2956 });
+        expect(loc.status).toBe(200);
+        continue;
+      }
+      const res = await call('POST', `/bookings/${id}/status`, CREATOR, { status });
+      expect(res.json.booking.status).toBe(status);
+    }
+
+    const detail = await call('GET', `/bookings/${id}`, CLIENT);
+    expect(detail.json.locations).toHaveLength(1);
+
+    await call('POST', `/bookings/${id}/messages`, CLIENT, { body: 'Thank you!' });
+    expect((await call('GET', `/bookings/${id}/messages`, CREATOR)).json.messages[0].body).toBe('Thank you!');
+
+    expect((await call('POST', `/bookings/${id}/ratings`, CLIENT, { targetId: creator.id, score: 5 })).status).toBe(201);
+    expect((await call('POST', `/bookings/${id}/ratings`, CLIENT, { targetId: creator.id, score: 5 })).status).toBe(409);
+    const clientId = detail.json.booking.clientId;
+    expect((await call('POST', `/bookings/${id}/ratings`, CREATOR, { targetId: clientId, score: 4 })).status).toBe(201);
+
+    const after = (await repo.getCreator(creator.id))!;
+    expect(after).toMatchObject({ ratingSum: 5, ratingCount: 1, completedBookings: 1 });
+    expect((await repo.getUser(clientId))!).toMatchObject({ ratingSum: 4, ratingCount: 1 });
+  });
+
+  it('auto-confirms instant-confirm creators and rejects bad crews', async () => {
+    const seeded = (await repo.listCreators({})).find((c) => c.instantConfirm && c.roles.includes('photographer'))!;
+    const res = await call('POST', '/bookings', CLIENT, bookingInput(seeded.id));
+    expect(res.json.booking.status).toBe('booked');
+
+    const tooBig = { ...bookingInput(seeded.id), crew: Array.from({ length: 6 }, (_, i) => ({ creatorId: `x${i}`, role: 'photographer' })) };
+    expect((await call('POST', '/bookings', CLIENT, tooBig)).status).toBe(400);
+
+    const creator = await becomeCreator(CREATOR);
+    expect((await call('POST', '/bookings', CREATOR, bookingInput(creator.id))).status).toBe(400);
+  });
+
+  it('lets the client cancel before the shoot but not after', async () => {
+    const creator = await becomeCreator(CREATOR);
+    const { json } = await call('POST', '/bookings', CLIENT, bookingInput(creator.id));
+    expect((await call('POST', `/bookings/${json.booking.id}/status`, CREATOR, { status: 'cancelled' })).status).toBe(409);
+    expect((await call('POST', `/bookings/${json.booking.id}/status`, CLIENT, { status: 'cancelled' })).json.booking.status).toBe(
+      'cancelled',
+    );
+  });
+});

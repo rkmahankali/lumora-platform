@@ -1,0 +1,27 @@
+{
+  "name": "@lumora/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/local.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "seed": "tsx scripts/seed.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1152.0",
+    "@aws-sdk/lib-dynamodb": "^3.1152.0",
+    "@lumora/shared": "*",
+    "hono": "^4.13.13",
+    "ulid": "^3.0.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^1.19.0",
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.23.15",
+    "vitest": "^5.0.5"
+  }
+}

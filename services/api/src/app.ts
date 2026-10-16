@@ -1,0 +1,274 @@
+import {
+  canTransition,
+  createBookingSchema,
+  creatorProfileSchema,
+  crewResponseSchema,
+  locationSchema,
+  messageSchema,
+  ratingSchema,
+  statusFromCrew,
+  statusUpdateSchema,
+  updateProfileSchema,
+  type Actor,
+  type Booking,
+  type Creator,
+  type CrewRole,
+  type UserProfile,
+} from '@lumora/shared';
+import { Hono, type Context } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { ulid } from 'ulid';
+import { z } from 'zod';
+import { ConflictError, type Repo } from './repo';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface AppDeps {
+  repo: Repo;
+  /** Resolves the signed-in user from the request, or null when anonymous. */
+  authenticate: (c: Context) => AuthUser | null;
+  now?: () => Date;
+}
+
+type Env = { Variables: { user: AuthUser } };
+
+const fail = (status: 400 | 401 | 403 | 404 | 409, message: string): never => {
+  throw new HTTPException(status, { message });
+};
+
+async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
+  const raw = await c.req.json().catch(() => fail(400, 'Request body must be JSON'));
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) fail(400, z.prettifyError(parsed.error));
+  return parsed.data as z.output<T>;
+}
+
+/** Hides the owning account id from public responses. */
+const publicCreator = ({ ownerId: _ownerId, ...c }: Creator) => c;
+
+export function createApp({ repo, authenticate, now = () => new Date() }: AppDeps) {
+  const app = new Hono<Env>();
+  const iso = () => now().toISOString();
+
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+    if (err instanceof ConflictError) return c.json({ error: err.message }, 409);
+    console.error(err);
+    return c.json({ error: 'Internal error' }, 500);
+  });
+  app.notFound((c) => c.json({ error: 'Not found' }, 404));
+
+  // ── public ──────────────────────────────────────────────────────────────
+  app.get('/health', (c) => c.json({ ok: true }));
+
+  app.get('/creators', async (c) => {
+    const role = c.req.query('role') as CrewRole | undefined;
+    const creators = await repo.listCreators({ city: c.req.query('city'), role, q: c.req.query('q') });
+    creators.sort((a, b) => b.ratingSum / (b.ratingCount || 1) - a.ratingSum / (a.ratingCount || 1));
+    return c.json({ creators: creators.map(publicCreator) });
+  });
+
+  app.get('/creators/:id', async (c) => {
+    const creator = (await repo.getCreator(c.req.param('id'))) ?? fail(404, 'Creator not found');
+    return c.json({ creator: publicCreator(creator) });
+  });
+
+  // ── signed in ───────────────────────────────────────────────────────────
+  app.use('*', async (c, next) => {
+    const user = authenticate(c) ?? fail(401, 'Sign in required');
+    c.set('user', user);
+    await next();
+  });
+
+  async function loadMe(auth: AuthUser): Promise<UserProfile> {
+    const existing = await repo.getUser(auth.id);
+    if (existing) return existing;
+    const user: UserProfile = { id: auth.id, email: auth.email, name: auth.name, ratingSum: 0, ratingCount: 0, createdAt: iso() };
+    await repo.putUser(user);
+    return user;
+  }
+
+  async function loadBooking(c: Context<Env>) {
+    const booking = (await repo.getBooking(c.req.param('id')!)) ?? fail(404, 'Booking not found');
+    const me = await loadMe(c.get('user'));
+    const isClient = booking.clientId === me.id;
+    const member = me.creatorId ? booking.crew.find((m) => m.creatorId === me.creatorId) : undefined;
+    if (!isClient && !member) fail(404, 'Booking not found');
+    const actor: Actor = isClient ? { kind: 'client', userId: me.id } : { kind: 'creator', creatorId: member!.creatorId };
+    return { booking, me, member, actor };
+  }
+
+  async function save(booking: Booking, change: Partial<Booking>) {
+    const next: Booking = { ...booking, ...change, version: booking.version + 1, updatedAt: iso() };
+    await repo.updateBooking(next);
+    return next;
+  }
+
+  app.get('/me', async (c) => {
+    const user = await loadMe(c.get('user'));
+    const creator = user.creatorId ? await repo.getCreator(user.creatorId) : null;
+    return c.json({ user, creator });
+  });
+
+  app.put('/me', async (c) => {
+    const { name } = await body(c, updateProfileSchema);
+    const user = { ...(await loadMe(c.get('user'))), name };
+    await repo.putUser(user);
+    return c.json({ user });
+  });
+
+  app.put('/me/creator', async (c) => {
+    const input = await body(c, creatorProfileSchema);
+    const user = await loadMe(c.get('user'));
+    const existing = user.creatorId ? await repo.getCreator(user.creatorId) : null;
+    const creator: Creator = {
+      ratingSum: 0,
+      ratingCount: 0,
+      completedBookings: 0,
+      verified: false,
+      insured: false,
+      instantConfirm: false,
+      accent: ['#0B0B0C', '#E9B84A'],
+      createdAt: iso(),
+      ...existing,
+      ...input,
+      id: existing?.id ?? ulid(),
+      ownerId: user.id,
+    };
+    await repo.putCreator(creator);
+    if (!user.creatorId) await repo.putUser({ ...user, creatorId: creator.id });
+    return c.json({ creator });
+  });
+
+  app.post('/bookings', async (c) => {
+    const input = await body(c, createBookingSchema);
+    const me = await loadMe(c.get('user'));
+    const creators = await repo.getCreators(input.crew.map((m) => m.creatorId));
+    const byId = new Map(creators.map((cr) => [cr.id, cr]));
+    const crew = input.crew.map(({ creatorId, role }) => {
+      const cr = byId.get(creatorId) ?? fail(400, `Unknown creator ${creatorId}`);
+      if (cr.id === me.creatorId) fail(400, 'You cannot book yourself');
+      if (!cr.roles.includes(role)) fail(400, `${cr.name} does not offer ${role}`);
+      return {
+        creatorId,
+        role,
+        name: cr.name,
+        hourlyRatePence: cr.hourlyRatePence,
+        // Instant-confirm creators accept automatically; others answer from their app.
+        response: cr.instantConfirm ? ('accepted' as const) : ('pending' as const),
+      };
+    });
+    const ts = iso();
+    const booking: Booking = {
+      id: ulid(),
+      clientId: me.id,
+      clientName: me.name,
+      occasion: input.occasion,
+      date: input.date,
+      startTime: input.startTime,
+      hours: input.hours,
+      address: input.address,
+      notes: input.notes,
+      crew,
+      status: statusFromCrew(crew),
+      totalPence: crew.reduce((sum, m) => sum + m.hourlyRatePence * input.hours, 0),
+      createdAt: ts,
+      updatedAt: ts,
+      version: 1,
+    };
+    await repo.createBooking(booking);
+    return c.json({ booking }, 201);
+  });
+
+  app.get('/bookings', async (c) => {
+    const me = await loadMe(c.get('user'));
+    const lists = await Promise.all([
+      repo.listBookingsForParty({ kind: 'user', id: me.id }),
+      me.creatorId ? repo.listBookingsForParty({ kind: 'creator', id: me.creatorId }) : [],
+    ]);
+    const unique = new Map(lists.flat().map((b) => [b.id, b]));
+    return c.json({ bookings: [...unique.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+  });
+
+  app.get('/bookings/:id', async (c) => {
+    const { booking } = await loadBooking(c);
+    const [locations, ratings] = await Promise.all([repo.listLocations(booking.id), repo.listRatings(booking.id)]);
+    return c.json({ booking, locations, ratings });
+  });
+
+  app.post('/bookings/:id/respond', async (c) => {
+    const { response } = await body(c, crewResponseSchema);
+    const { booking, member } = await loadBooking(c);
+    if (!member) fail(403, 'Only invited creators can respond');
+    if (booking.status !== 'requested' || member!.response !== 'pending') fail(409, 'This invitation was already answered');
+    const crew = booking.crew.map((m) => (m.creatorId === member!.creatorId ? { ...m, response } : m));
+    return c.json({ booking: await save(booking, { crew, status: statusFromCrew(crew) }) });
+  });
+
+  app.post('/bookings/:id/status', async (c) => {
+    const { status } = await body(c, statusUpdateSchema);
+    const { booking, actor } = await loadBooking(c);
+    if (!canTransition(booking, actor, status)) fail(409, `Cannot move a ${booking.status} booking to ${status}`);
+    const updated = await save(booking, { status });
+    if (status === 'delivered') {
+      await repo.incrementCompleted(booking.crew.filter((m) => m.response === 'accepted').map((m) => m.creatorId));
+    }
+    return c.json({ booking: updated });
+  });
+
+  app.post('/bookings/:id/location', async (c) => {
+    const { lat, lng } = await body(c, locationSchema);
+    const { booking, member } = await loadBooking(c);
+    if (member?.response !== 'accepted') fail(403, 'Only confirmed crew can share location');
+    if (!['booked', 'en_route', 'shooting'].includes(booking.status)) fail(409, 'Location sharing has ended');
+    const location = { bookingId: booking.id, creatorId: member!.creatorId, lat, lng, updatedAt: iso() };
+    await repo.putLocation(location);
+    return c.json({ location });
+  });
+
+  app.get('/bookings/:id/messages', async (c) => {
+    const { booking } = await loadBooking(c);
+    return c.json({ messages: await repo.listMessages(booking.id) });
+  });
+
+  app.post('/bookings/:id/messages', async (c) => {
+    const { body: text } = await body(c, messageSchema);
+    const { booking, me, member } = await loadBooking(c);
+    const message = {
+      bookingId: booking.id,
+      id: ulid(),
+      senderId: member?.creatorId ?? me.id,
+      senderName: member?.name ?? me.name,
+      body: text,
+      createdAt: iso(),
+    };
+    await repo.addMessage(message);
+    return c.json({ message }, 201);
+  });
+
+  app.post('/bookings/:id/ratings', async (c) => {
+    const { targetId, score, comment } = await body(c, ratingSchema);
+    const { booking, me, actor } = await loadBooking(c);
+    if (booking.status !== 'delivered') fail(409, 'You can rate once the booking is delivered');
+    const raterId = actor.kind === 'client' ? me.id : actor.creatorId;
+    let targetKind: 'creator' | 'client';
+    if (actor.kind === 'client') {
+      if (!booking.crew.some((m) => m.creatorId === targetId && m.response === 'accepted')) fail(400, 'Rate a creator on this booking');
+      targetKind = 'creator';
+    } else {
+      if (targetId !== booking.clientId) fail(400, 'Creators rate the client');
+      targetKind = 'client';
+    }
+    const rating = { bookingId: booking.id, raterId, targetId, targetKind, score, comment, createdAt: iso() };
+    await repo.putRating(rating);
+    if (targetKind === 'creator') await repo.addCreatorRating(targetId, score);
+    else await repo.addUserRating(targetId, score);
+    return c.json({ rating }, 201);
+  });
+
+  return app;
+}

@@ -40,6 +40,10 @@ klumora-platform/
 - **Maps:** Mapbox (location-aware search)
 - **Mobile:** React Native (Expo)
 
+## Platform (MVP)
+
+The AWS platform, web app and mobile app live in `apps/`, `services/`, `packages/` and `infra/`. See [PLATFORM.md](PLATFORM.md).
+
 ## Running Locally
 
 ```bash
