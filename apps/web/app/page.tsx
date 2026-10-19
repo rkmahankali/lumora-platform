@@ -281,8 +281,8 @@ export default function Home() {
             <h2 className="section-title">Make money behind the lens</h2>
             <p className="lede band-muted">Set your own rate and hours. Get booked by people near you, and keep more of every job.</p>
             <div className="row">
-              <Link href="/account/" className="btn gold btn-lg">Become a creator</Link>
-              <Link href="/earn/" className="link-muted band-muted">See what you keep</Link>
+              <Link href="/join/" className="btn gold btn-lg">Become a creator</Link>
+              <Link href="/earn/" className="link-muted band-muted">See creator benefits</Link>
             </div>
           </div>
           <div className="fee-cards">

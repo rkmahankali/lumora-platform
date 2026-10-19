@@ -14,3 +14,15 @@ export const OCCASION_IMAGES: Record<string, string> = {
 };
 
 export const PLAN_AHEAD_IMAGE = '/images/occasions/plan.svg';
+
+/** Creators page imagery (synthetic placeholders). */
+export const CREATOR_IMAGES = {
+  hero: '/images/creators/hero.svg',
+  gear: '/images/creators/gear.svg',
+  learn: '/images/creators/learn.svg',
+  compete: '/images/creators/compete.svg',
+  ai: '/images/creators/ai.svg',
+  storage: '/images/creators/storage.svg',
+  global: '/images/creators/global.svg',
+  referral: '/images/creators/referral.svg',
+} as const;

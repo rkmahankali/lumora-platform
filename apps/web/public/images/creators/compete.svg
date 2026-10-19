@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-label="Illustration of a trophy and an award ribbon"><title>Illustration of a trophy and an award ribbon</title>
+<rect width="480" height="360" fill="#1D1A2B"/><g fill="#E9B84A" opacity="0.25"><circle cx="80" cy="70" r="5"/><circle cx="400" cy="60" r="6"/><circle cx="420" cy="230" r="4"/><circle cx="60" cy="250" r="5"/></g>
+<path d="M190 70h100v60a50 50 0 0 1-100 0z" fill="#E9B84A"/><path d="M190 86h-34a34 34 0 0 0 34 44M290 86h34a34 34 0 0 1-34 44" stroke="#E9B84A" stroke-width="10" fill="none"/>
+<rect x="228" y="178" width="24" height="40" fill="#C99A2E"/><rect x="200" y="218" width="80" height="22" rx="4" fill="#C99A2E"/><rect x="186" y="240" width="108" height="34" rx="6" fill="#3A3448"/>
+<path d="M240 92l8 16 18 3-13 12 3 18-16-9-16 9 3-18-13-12 18-3z" fill="#FFF6DD"/>
+<circle cx="370" cy="150" r="34" fill="#E8708A"/><circle cx="370" cy="150" r="22" fill="#F4A0B2"/><path d="M352 180l-10 50 22-14 6 24 6-60" fill="#E8708A"/></svg>

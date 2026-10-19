@@ -1,6 +1,7 @@
 'use client';
 
 import { CREW_ROLES, creatorRating, type Creator, type CrewRole, type FeePlan } from '@lumora/shared';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ErrorText, RequireAuth } from '@/components/ui';
@@ -98,7 +99,37 @@ function AccountInner() {
               <button className="btn small ghost" style={{ marginLeft: 'auto' }} onClick={async () => { await auth.signOut(); router.replace('/'); }}>Sign out</button>
             </div>
           </div>
-          <CreatorForm key={data.creator?.id ?? 'new'} creator={data.creator} onSaved={reload} />
+          {data.creator ? (
+            <div className="card stack">
+              <h3>Verification and referrals</h3>
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <span>Verified badge</span>
+                {data.creator.verified ? (
+                  <span className="status-pill live">Verified</span>
+                ) : data.creator.verification?.status === 'pending' ? (
+                  <span className="status-pill soon">In review</span>
+                ) : (
+                  <Link className="btn small" href="/join/">Get verified</Link>
+                )}
+              </div>
+              {data.creator.referralCode && (
+                <>
+                  <span className="muted">Your referral code <strong>{data.creator.referralCode}</strong> · {data.referrals} creator{data.referrals === 1 ? '' : 's'} joined with it</span>
+                  <div className="copy-box">
+                    <code>{`${location.origin}/join/?ref=${data.creator.referralCode}`}</code>
+                    <button className="btn small" onClick={() => navigator.clipboard?.writeText(`${location.origin}/join/?ref=${data.creator!.referralCode}`)}>Copy</button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="card stack">
+              <h3>Earn with Lumora</h3>
+              <p className="muted" style={{ margin: 0 }}>Set up a creator profile in five minutes and start getting booked.</p>
+              <Link className="btn" href="/join/" style={{ justifySelf: 'start' }}>Become a creator</Link>
+            </div>
+          )}
+          {data.creator && <CreatorForm key={data.creator.id} creator={data.creator} onSaved={reload} />}
         </>
       )}
     </main>

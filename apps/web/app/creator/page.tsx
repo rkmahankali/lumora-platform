@@ -38,6 +38,12 @@ function CreatorInner() {
               </div>
             )}
             {c.languages.length > 0 && <p className="faint">Speaks {c.languages.join(', ')}</p>}
+            {(c.portfolioUrl || c.instagram) && (
+              <div className="row">
+                {c.portfolioUrl && <a className="btn small ghost" href={c.portfolioUrl} target="_blank" rel="noopener noreferrer">Portfolio ↗</a>}
+                {c.instagram && <a className="btn small ghost" href={`https://instagram.com/${c.instagram}`} target="_blank" rel="noopener noreferrer">@{c.instagram} ↗</a>}
+              </div>
+            )}
           </div>
           <aside className="card stack">
             <div className="row" style={{ justifyContent: 'space-between' }}>

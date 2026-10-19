@@ -9,6 +9,7 @@ import type {
   Message,
   Rating,
   UserProfile,
+  VerificationInput,
 } from './domain';
 
 export class ApiError extends Error {
@@ -35,6 +36,8 @@ export interface BookingDetail {
 export interface Me {
   user: UserProfile;
   creator: Creator | null;
+  /** How many creators joined with this user's referral code. */
+  referrals: number;
 }
 
 /** Typed client for the Lumora HTTP API, shared by the web and mobile apps. */
@@ -60,6 +63,9 @@ export class LumoraApi {
   }
   saveCreatorProfile(input: CreatorProfileInput) {
     return this.req<{ creator: Creator }>('PUT', '/me/creator', input);
+  }
+  submitVerification(input: VerificationInput) {
+    return this.req<{ creator: Creator }>('POST', '/me/creator/verification', input);
   }
 
   createBooking(input: CreateBookingInput) {

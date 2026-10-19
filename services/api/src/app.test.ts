@@ -61,6 +61,44 @@ describe('creators', () => {
   });
 });
 
+describe('creator onboarding', () => {
+  it('gives each creator a referral code and records who referred them', async () => {
+    const referrer = await becomeCreator(CREATOR);
+    expect(referrer.referralCode).toMatch(/^ROBIN-[A-Z2-9]{4}$/);
+
+    const res = await call<{ creator: Creator }>('PUT', '/me/creator', OTHER, {
+      name: 'Nia New',
+      roles: ['photographer'],
+      city: 'Leeds',
+      hourlyRatePence: 9_000,
+      referralCode: referrer.referralCode!.toLowerCase(),
+    });
+    expect(res.status).toBe(200);
+    expect(res.json.creator.referredBy).toBe(referrer.id);
+    expect(res.json.creator.verification?.status).toBe('not_started');
+    expect((await call('GET', '/me', CREATOR)).json.referrals).toBe(1);
+
+    // Referral details and verification stay private.
+    const pub = await call('GET', `/creators/${res.json.creator.id}`);
+    expect(pub.json.creator.referredBy).toBeUndefined();
+    expect(pub.json.creator.verification).toBeUndefined();
+  });
+
+  it('rejects an unknown referral code instead of silently dropping it', async () => {
+    const res = await call('PUT', '/me/creator', OTHER, { name: 'Nia', roles: ['photographer'], city: 'Leeds', hourlyRatePence: 9_000, referralCode: 'NOPE-0000' });
+    expect(res.status).toBe(400);
+  });
+
+  it('moves verification to pending once the creator consents', async () => {
+    expect((await call('POST', '/me/creator/verification', CREATOR, { legalName: 'Robin Creator', consent: true })).status).toBe(409);
+    await becomeCreator(CREATOR);
+    expect((await call('POST', '/me/creator/verification', CREATOR, { legalName: 'Robin Creator', consent: false })).status).toBe(400);
+    const res = await call<{ creator: Creator }>('POST', '/me/creator/verification', CREATOR, { legalName: 'Robin Creator', dbs: true, consent: true });
+    expect(res.json.creator.verification).toMatchObject({ status: 'pending', dbsRequested: true, legalName: 'Robin Creator' });
+    expect(res.json.creator.verified).toBe(false);
+  });
+});
+
 describe('auth', () => {
   it('requires sign-in for bookings', async () => {
     expect((await call('GET', '/bookings')).status).toBe(401);

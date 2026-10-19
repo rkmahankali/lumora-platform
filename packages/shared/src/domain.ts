@@ -49,6 +49,24 @@ export interface Creator {
   plan: FeePlan;
   accent: [string, string];
   createdAt: string;
+  portfolioUrl?: string;
+  instagram?: string;
+  /** Code this creator shares to refer others. */
+  referralCode?: string;
+  /** Creator id of whoever referred this creator. */
+  referredBy?: string;
+  verification?: Verification;
+}
+
+export type VerificationStatus = 'not_started' | 'pending' | 'verified' | 'rejected';
+
+/** Light-touch vetting: an ID check for everyone, plus a basic DBS check when the creator opts in. */
+export interface Verification {
+  status: VerificationStatus;
+  legalName?: string;
+  dbsRequested: boolean;
+  submittedAt?: string;
+  reviewedAt?: string;
 }
 
 export function creatorRating(c: Pick<Creator, 'ratingSum' | 'ratingCount'>): number | null {
@@ -192,5 +210,16 @@ export const creatorProfileSchema = z.object({
   languages: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
   equipment: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   plan: z.enum(['standard', 'premium']).default('standard'),
+  portfolioUrl: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).optional(),
+  instagram: z.string().trim().regex(/^@?[\w.]{1,30}$/, 'Use your Instagram handle').or(z.literal('')).optional(),
+  /** A referral code from another creator; only applied when the profile is first created. */
+  referralCode: z.string().trim().max(20).optional(),
 });
 export type CreatorProfileInput = z.input<typeof creatorProfileSchema>;
+
+export const verificationSchema = z.object({
+  legalName: z.string().trim().min(2).max(120),
+  dbs: z.boolean().default(false),
+  consent: z.literal(true, 'Please agree to the checks to continue'),
+});
+export type VerificationInput = z.input<typeof verificationSchema>;

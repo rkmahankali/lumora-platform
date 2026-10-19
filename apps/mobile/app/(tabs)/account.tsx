@@ -1,7 +1,7 @@
 import { CREW_ROLES, creatorRating, type CrewRole } from '@lumora/shared';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Share, Switch, ScrollView, View } from 'react-native';
 import { devMode, useLoad, useRuntime } from '@/lib/runtime';
 import { Button, Card, Chip, Field, row, Screen, T, useTheme } from '@/lib/ui';
 
@@ -15,6 +15,10 @@ export default function Account() {
   const [rate, setRate] = useState('150');
   const [bio, setBio] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [legalName, setLegalName] = useState('');
+  const [dbs, setDbs] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const c = data?.creator;
@@ -67,6 +71,48 @@ export default function Account() {
         <Button title={data?.creator ? 'Save profile' : 'Create creator profile'} onPress={save} />
         {msg && <T kind="faint">{msg}</T>}
       </Card>
+      {data?.creator && (
+        <Card>
+          <T kind="h2">Verification and referrals</T>
+          {data.creator.verified ? (
+            <T style={{ color: t.ok, fontWeight: '700' }}>Verified</T>
+          ) : data.creator.verification?.status === 'pending' ? (
+            <T kind="muted">Verification in review. The Verified badge appears once it is approved.</T>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <Field label="Legal name, as on your ID" value={legalName || data.user.name} onChangeText={setLegalName} />
+              <View style={[row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
+                <T style={{ flex: 1 }}>Also request a basic DBS check (for shoots with children)</T>
+                <Switch value={dbs} onValueChange={setDbs} />
+              </View>
+              <View style={[row, { justifyContent: 'space-between', flexWrap: 'nowrap' }]}>
+                <T style={{ flex: 1 }}>I agree to Lumora checking my identity</T>
+                <Switch value={consent} onValueChange={setConsent} />
+              </View>
+              <Button
+                title="Submit for verification"
+                disabled={!consent}
+                onPress={async () => {
+                  try {
+                    await api.submitVerification({ legalName: legalName || data.user.name, dbs, consent: true });
+                    setVerifyMsg('Submitted. We will review it shortly.');
+                    reload();
+                  } catch (e) {
+                    setVerifyMsg((e as Error).message);
+                  }
+                }}
+              />
+              {verifyMsg && <T kind="faint">{verifyMsg}</T>}
+            </View>
+          )}
+          {data.creator.referralCode && (
+            <View style={{ gap: 6, marginTop: 6 }}>
+              <T kind="muted">Referral code {data.creator.referralCode} · {data.referrals} joined</T>
+              <Button small kind="ghost" title="Share invite" onPress={() => Share.share({ message: `Join me on Lumora and use my code ${data.creator!.referralCode} when you sign up.` })} />
+            </View>
+          )}
+        </Card>
+      )}
       <Button kind="ghost" title="Sign out" onPress={() => auth.signOut()} />
     </ScrollView>
   );

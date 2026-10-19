@@ -10,6 +10,7 @@ import {
   statusFromCrew,
   statusUpdateSchema,
   updateProfileSchema,
+  verificationSchema,
   type Actor,
   type Booking,
   type Creator,
@@ -49,7 +50,14 @@ async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.outpu
 }
 
 /** Hides the owning account id from public responses. */
-const publicCreator = ({ ownerId: _ownerId, ...c }: Creator) => c;
+const publicCreator = ({ ownerId: _o, referredBy: _r, referralCode: _c, verification: _v, ...c }: Creator) => c;
+
+const REFERRAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newReferralCode(name: string): string {
+  const stem = (name.split(/\s+/)[0] ?? 'LUMORA').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) || 'LUMORA';
+  const suffix = Array.from({ length: 4 }, () => REFERRAL_ALPHABET[Math.floor(Math.random() * REFERRAL_ALPHABET.length)]).join('');
+  return `${stem}-${suffix}`;
+}
 
 export function createApp({ repo, authenticate, now = () => new Date() }: AppDeps) {
   const app = new Hono<Env>();
@@ -112,7 +120,8 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
   app.get('/me', async (c) => {
     const user = await loadMe(c.get('user'));
     const creator = user.creatorId ? await repo.getCreator(user.creatorId) : null;
-    return c.json({ user, creator });
+    const referrals = creator ? (await repo.listCreators({})).filter((cr) => cr.referredBy === creator.id).length : 0;
+    return c.json({ user, creator, referrals });
   });
 
   app.put('/me', async (c) => {
@@ -123,9 +132,15 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
   });
 
   app.put('/me/creator', async (c) => {
-    const input = await body(c, creatorProfileSchema);
+    const { referralCode: code, ...input } = await body(c, creatorProfileSchema);
     const user = await loadMe(c.get('user'));
     const existing = user.creatorId ? await repo.getCreator(user.creatorId) : null;
+    let referredBy = existing?.referredBy;
+    if (!existing && code) {
+      const referrer = (await repo.listCreators({})).find((cr) => cr.referralCode === code.toUpperCase());
+      if (!referrer) fail(400, "That referral code isn't valid. Check it, or leave it blank.");
+      referredBy = referrer!.id;
+    }
     const creator: Creator = {
       ratingSum: 0,
       ratingCount: 0,
@@ -135,14 +150,30 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
       instantConfirm: false,
       accent: ['#0B0B0C', '#E9B84A'],
       createdAt: iso(),
+      verification: { status: 'not_started', dbsRequested: false },
       ...existing,
       ...input,
+      referralCode: existing?.referralCode ?? newReferralCode(input.name),
+      referredBy,
       id: existing?.id ?? ulid(),
       ownerId: user.id,
     };
     await repo.putCreator(creator);
     if (!user.creatorId) await repo.putUser({ ...user, creatorId: creator.id });
     return c.json({ creator });
+  });
+
+  app.post('/me/creator/verification', async (c) => {
+    const { legalName, dbs } = await body(c, verificationSchema);
+    const user = await loadMe(c.get('user'));
+    const creator = (user.creatorId ? await repo.getCreator(user.creatorId) : null) ?? fail(409, 'Create your creator profile first');
+    if (creator.verification?.status === 'verified') fail(409, 'You are already verified');
+    const updated: Creator = {
+      ...creator,
+      verification: { status: 'pending', legalName, dbsRequested: dbs, submittedAt: iso() },
+    };
+    await repo.putCreator(updated);
+    return c.json({ creator: updated });
   });
 
   app.post('/bookings', async (c) => {
