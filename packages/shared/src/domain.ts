@@ -67,6 +67,39 @@ export interface Verification {
   dbsRequested: boolean;
   submittedAt?: string;
   reviewedAt?: string;
+  /** Reviewer's note, e.g. why a submission was rejected. */
+  reviewNote?: string;
+}
+
+/** What a reviewer sees for each creator waiting on verification. */
+export interface PendingVerification {
+  creatorId: string;
+  name: string;
+  city: string;
+  roles: CrewRole[];
+  legalName?: string;
+  dbsRequested: boolean;
+  submittedAt?: string;
+  portfolioUrl?: string;
+  instagram?: string;
+}
+
+export type VerificationDecision = 'approve' | 'reject';
+
+/** Applies a reviewer's decision: approval adds the Verified badge, rejection removes it. */
+export function decideVerification(creator: Creator, decision: VerificationDecision, at: string, note?: string): Creator {
+  const approved = decision === 'approve';
+  return {
+    ...creator,
+    verified: approved,
+    verification: {
+      dbsRequested: false,
+      ...creator.verification,
+      status: approved ? 'verified' : 'rejected',
+      reviewedAt: at,
+      ...(note ? { reviewNote: note } : {}),
+    },
+  };
 }
 
 export function creatorRating(c: Pick<Creator, 'ratingSum' | 'ratingCount'>): number | null {
@@ -223,3 +256,8 @@ export const verificationSchema = z.object({
   consent: z.literal(true, 'Please agree to the checks to continue'),
 });
 export type VerificationInput = z.input<typeof verificationSchema>;
+
+export const verificationDecisionSchema = z.object({
+  decision: z.enum(['approve', 'reject']),
+  note: z.string().trim().max(500).optional(),
+});

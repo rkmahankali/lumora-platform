@@ -1,3 +1,4 @@
+import { decideVerification } from '@lumora/shared';
 import { DynamoRepo } from '../src/dynamo-repo';
 
 // Marks a creator's ID (and DBS, if requested) checks as passed after review.
@@ -15,9 +16,5 @@ if (!creator) {
   process.exit(1);
 }
 const approved = flag !== '--reject';
-await repo.putCreator({
-  ...creator,
-  verified: approved,
-  verification: { dbsRequested: false, ...creator.verification, status: approved ? 'verified' : 'rejected', reviewedAt: new Date().toISOString() },
-});
+await repo.putCreator(decideVerification(creator, approved ? 'approve' : 'reject', new Date().toISOString()));
 console.log(`${creator.name} is now ${approved ? 'verified' : 'rejected'}.`);

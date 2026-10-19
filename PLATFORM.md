@@ -41,6 +41,13 @@ Use two emails to try both sides: sign in as one, create a creator profile under
 other and book that creator. Seeded demo creators with "Instant confirm" accept automatically; the others have no
 owner account, so their requests stay *Requested*.
 
+Creator verification is reviewed at `/admin/verifications`. Locally, sign in as `admin@lumora.dev` (override with
+`DEV_ADMIN_EMAIL`, comma-separated). In AWS, add the reviewer to the Cognito `admins` group, then have them sign in again:
+
+```bash
+aws cognito-idp admin-add-user-to-group --profile lumora-admin --user-pool-id <UserPoolId> --username <email> --group-name admins
+```
+
 ## Deploy to AWS (eu-west-2)
 
 Prerequisites: AWS CLI v2 signed in to your account (`aws configure sso` or `aws configure`), Node 22+.

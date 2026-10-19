@@ -1,6 +1,7 @@
 import { devToken, type Booking, type Creator } from '@lumora/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import { groupsFromClaim } from './claims';
 import { devAuthenticate } from './dev-auth';
 import { MemoryRepo } from './memory-repo';
 import { loadSeedCreators } from './seed-data';
@@ -8,6 +9,7 @@ import { loadSeedCreators } from './seed-data';
 const CLIENT = devToken('client@example.com', 'Casey Client');
 const CREATOR = devToken('creator@example.com', 'Robin Creator');
 const OTHER = devToken('other@example.com', 'Other');
+const ADMIN = devToken('admin@example.com', 'Ada Admin');
 
 let repo: MemoryRepo;
 let app: ReturnType<typeof createApp>;
@@ -42,7 +44,7 @@ const bookingInput = (creatorId: string) => ({
 
 beforeEach(() => {
   repo = new MemoryRepo(loadSeedCreators());
-  app = createApp({ repo, authenticate: devAuthenticate, now: () => new Date('2026-10-16T12:00:00Z') });
+  app = createApp({ repo, authenticate: (c) => devAuthenticate(c, 'Admin@Example.com'), now: () => new Date('2026-10-16T12:00:00Z') });
 });
 
 describe('creators', () => {
@@ -96,6 +98,74 @@ describe('creator onboarding', () => {
     const res = await call<{ creator: Creator }>('POST', '/me/creator/verification', CREATOR, { legalName: 'Robin Creator', dbs: true, consent: true });
     expect(res.json.creator.verification).toMatchObject({ status: 'pending', dbsRequested: true, legalName: 'Robin Creator' });
     expect(res.json.creator.verified).toBe(false);
+  });
+});
+
+describe('verification review', () => {
+  async function submitted(token: string) {
+    await becomeCreator(token);
+    await call('PUT', '/me/creator', token, {
+      name: 'Robin Creator',
+      roles: ['photographer'],
+      city: 'London',
+      hourlyRatePence: 20_000,
+      portfolioUrl: 'https://robin.example.com',
+      instagram: 'robin.shoots',
+    });
+    const res = await call<{ creator: Creator }>('POST', '/me/creator/verification', token, { legalName: 'Robin A Creator', dbs: true, consent: true });
+    return res.json.creator;
+  }
+
+  it('lets only admins see and decide the queue', async () => {
+    const creator = await submitted(CREATOR);
+    expect((await call('GET', '/admin/verifications')).status).toBe(401);
+    expect((await call('GET', '/admin/verifications', CREATOR)).status).toBe(403);
+    expect((await call('POST', `/admin/verifications/${creator.id}`, CREATOR, { decision: 'approve' })).status).toBe(403);
+    expect((await repo.getCreator(creator.id))!.verified).toBe(false);
+  });
+
+  it('lists pending creators and approves them with the Verified badge', async () => {
+    const creator = await submitted(CREATOR);
+    const queue = await call('GET', '/admin/verifications', ADMIN);
+    expect(queue.status).toBe(200);
+    expect(queue.json.verifications).toEqual([
+      {
+        creatorId: creator.id,
+        name: 'Robin Creator',
+        city: 'London',
+        roles: ['photographer'],
+        legalName: 'Robin A Creator',
+        dbsRequested: true,
+        submittedAt: '2026-10-16T12:00:00.000Z',
+        portfolioUrl: 'https://robin.example.com',
+        instagram: 'robin.shoots',
+      },
+    ]);
+
+    expect((await call('POST', `/admin/verifications/${creator.id}`, ADMIN, { decision: 'maybe' })).status).toBe(400);
+    const res = await call<{ creator: Creator }>('POST', `/admin/verifications/${creator.id}`, ADMIN, { decision: 'approve' });
+    expect(res.status).toBe(200);
+    expect(res.json.creator.verification).toMatchObject({ status: 'verified', reviewedAt: '2026-10-16T12:00:00.000Z', dbsRequested: true });
+
+    expect((await call('GET', `/creators/${creator.id}`)).json.creator.verified).toBe(true);
+    expect((await call('GET', '/admin/verifications', ADMIN)).json.verifications).toEqual([]);
+    expect((await call('POST', `/admin/verifications/${creator.id}`, ADMIN, { decision: 'reject' })).status).toBe(409);
+  });
+
+  it('rejects with a note and lets the creator resubmit', async () => {
+    const creator = await submitted(CREATOR);
+    const res = await call<{ creator: Creator }>('POST', `/admin/verifications/${creator.id}`, ADMIN, { decision: 'reject', note: 'ID photo was blurry' });
+    expect(res.json.creator.verified).toBe(false);
+    expect(res.json.creator.verification).toMatchObject({ status: 'rejected', reviewNote: 'ID photo was blurry' });
+    expect((await call('POST', '/admin/verifications/nope', ADMIN, { decision: 'approve' })).status).toBe(404);
+    expect((await call('POST', '/me/creator/verification', CREATOR, { legalName: 'Robin A Creator', consent: true })).json.creator.verification.status).toBe('pending');
+  });
+
+  it('reads Cognito groups as API Gateway passes them', () => {
+    expect(groupsFromClaim('[admins editors]')).toEqual(['admins', 'editors']);
+    expect(groupsFromClaim('admins')).toEqual(['admins']);
+    expect(groupsFromClaim(['admins'])).toEqual(['admins']);
+    expect(groupsFromClaim(undefined)).toEqual([]);
   });
 });
 

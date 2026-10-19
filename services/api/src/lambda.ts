@@ -1,6 +1,7 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { handle } from 'hono/aws-lambda';
 import { createApp } from './app';
+import { groupsFromClaim } from './claims';
 import { DynamoRepo } from './dynamo-repo';
 
 const app = createApp({
@@ -10,7 +11,12 @@ const app = createApp({
     const event = (c.env as { event?: Partial<APIGatewayProxyEventV2WithJWTAuthorizer> }).event;
     const claims = event?.requestContext?.authorizer?.jwt?.claims;
     if (!claims?.sub) return null;
-    return { id: String(claims.sub), email: String(claims.email ?? ''), name: String(claims.name ?? claims.email ?? '') };
+    return {
+      id: String(claims.sub),
+      email: String(claims.email ?? ''),
+      name: String(claims.name ?? claims.email ?? ''),
+      groups: groupsFromClaim(claims['cognito:groups']),
+    };
   },
 });
 

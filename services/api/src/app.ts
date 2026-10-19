@@ -4,29 +4,35 @@ import {
   createBookingSchema,
   creatorProfileSchema,
   crewResponseSchema,
+  decideVerification,
   locationSchema,
   messageSchema,
   ratingSchema,
   statusFromCrew,
   statusUpdateSchema,
   updateProfileSchema,
+  verificationDecisionSchema,
   verificationSchema,
   type Actor,
   type Booking,
   type Creator,
   type CrewRole,
+  type PendingVerification,
   type UserProfile,
 } from '@lumora/shared';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { ulid } from 'ulid';
 import { z } from 'zod';
+import { ADMIN_GROUP } from './claims';
 import { ConflictError, type Repo } from './repo';
 
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  /** Cognito groups the user belongs to, e.g. "admins". */
+  groups: string[];
 }
 
 export interface AppDeps {
@@ -172,6 +178,39 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
       ...creator,
       verification: { status: 'pending', legalName, dbsRequested: dbs, submittedAt: iso() },
     };
+    await repo.putCreator(updated);
+    return c.json({ creator: updated });
+  });
+
+  // ── admin ───────────────────────────────────────────────────────────────
+  app.use('/admin/*', async (c, next) => {
+    if (!c.get('user').groups.includes(ADMIN_GROUP)) fail(403, 'Admins only');
+    await next();
+  });
+
+  app.get('/admin/verifications', async (c) => {
+    const pending = (await repo.listCreators({})).filter((cr) => cr.verification?.status === 'pending');
+    const verifications: PendingVerification[] = pending
+      .map((cr) => ({
+        creatorId: cr.id,
+        name: cr.name,
+        city: cr.city,
+        roles: cr.roles,
+        legalName: cr.verification!.legalName,
+        dbsRequested: cr.verification!.dbsRequested,
+        submittedAt: cr.verification!.submittedAt,
+        portfolioUrl: cr.portfolioUrl,
+        instagram: cr.instagram,
+      }))
+      .sort((a, b) => (a.submittedAt ?? '').localeCompare(b.submittedAt ?? ''));
+    return c.json({ verifications });
+  });
+
+  app.post('/admin/verifications/:creatorId', async (c) => {
+    const { decision, note } = await body(c, verificationDecisionSchema);
+    const creator = (await repo.getCreator(c.req.param('creatorId'))) ?? fail(404, 'Creator not found');
+    if (creator.verification?.status !== 'pending') fail(409, 'This creator has no pending verification');
+    const updated = decideVerification(creator, decision, iso(), note);
     await repo.putCreator(updated);
     return c.json({ creator: updated });
   });

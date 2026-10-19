@@ -7,8 +7,10 @@ import type {
   CrewRole,
   LocationPing,
   Message,
+  PendingVerification,
   Rating,
   UserProfile,
+  VerificationDecision,
   VerificationInput,
 } from './domain';
 
@@ -66,6 +68,13 @@ export class LumoraApi {
   }
   submitVerification(input: VerificationInput) {
     return this.req<{ creator: Creator }>('POST', '/me/creator/verification', input);
+  }
+
+  listPendingVerifications() {
+    return this.req<{ verifications: PendingVerification[] }>('GET', '/admin/verifications');
+  }
+  reviewVerification(creatorId: string, decision: VerificationDecision, note?: string) {
+    return this.req<{ creator: Creator }>('POST', `/admin/verifications/${encodeURIComponent(creatorId)}`, { decision, note });
   }
 
   createBooking(input: CreateBookingInput) {

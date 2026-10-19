@@ -65,6 +65,13 @@ export class LumoraStack extends Stack {
       deletionProtection: isProd,
       removalPolicy,
     });
+    // Members can review creator verification at /admin/verifications; the API reads `cognito:groups`.
+    // Add someone with: aws cognito-idp admin-add-user-to-group --user-pool-id <id> --username <email> --group-name admins
+    new cognito.CfnUserPoolGroup(this, 'AdminsGroup', {
+      userPoolId: userPool.userPoolId,
+      groupName: 'admins',
+      description: 'Lumora staff who review creator verification',
+    });
     const userPoolClient = userPool.addClient('AppClient', {
       authFlows: { userPassword: true },
       preventUserExistenceErrors: true,
