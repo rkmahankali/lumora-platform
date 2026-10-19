@@ -1,11 +1,11 @@
 'use client';
 
-import { CREW_ROLES, formatPence, OCCASIONS, type CrewRole, type Occasion } from '@lumora/shared';
+import { computeQuote, CREW_ROLES, formatPence, OCCASIONS, OFFERS, type CrewRole, type Occasion } from '@lumora/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { BackLink, ErrorText, RequireAuth } from '@/components/ui';
-import { useRuntime } from '@/lib/runtime';
+import { useLoad, useRuntime } from '@/lib/runtime';
 
 function BookInner() {
   const params = useSearchParams();
@@ -13,14 +13,17 @@ function BookInner() {
   const { api, crew, setCrew } = useRuntime();
   const [occasion, setOccasion] = useState<Occasion>((params.get('occasion') as Occasion) ?? 'wedding');
   const [date, setDate] = useState(params.get('date') ?? '');
-  const [startTime, setStartTime] = useState('14:00');
-  const [hours, setHours] = useState(3);
+  const [startTime, setStartTime] = useState(params.get('time') ?? '14:00');
+  const [hours, setHours] = useState(Number(params.get('hours')) || 3);
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const total = crew.reduce((s, m) => s + m.hourlyRatePence * hours, 0);
+  const history = useLoad((a) => a.listBookings(), []);
+  const isFirstBooking = !history.data?.bookings.some((b) => !['cancelled', 'declined'].includes(b.status));
+  const quote = computeQuote({ hourlyRatesPence: crew.map((m) => m.hourlyRatePence), hours, isFirstBooking: !!history.data && isFirstBooking });
+  const total = quote.totalPence;
 
   const submit = async () => {
     setBusy(true);
@@ -92,7 +95,18 @@ function BookInner() {
               </div>
             </div>
           ))}
-          <table><tbody><tr><td>Total ({hours}h)</td><td>{formatPence(total)}</td></tr></tbody></table>
+          <table>
+            <tbody>
+              <tr><td>Subtotal ({hours}h)</td><td>{formatPence(quote.subtotalPence)}</td></tr>
+              {quote.discounts.map((d) => (
+                <tr key={d.code}><td style={{ color: 'var(--ok)' }}>{d.label}</td><td style={{ color: 'var(--ok)' }}>−{formatPence(d.amountPence)}</td></tr>
+              ))}
+              <tr><td><strong>Total</strong></td><td><strong>{formatPence(total)}</strong></td></tr>
+            </tbody>
+          </table>
+          {crew.length < OFFERS.crew.minCrew && (
+            <p className="faint" style={{ margin: 0 }}>Add {OFFERS.crew.minCrew - crew.length} more to get {OFFERS.crew.label.toLowerCase()}.</p>
+          )}
         </aside>
       </div>
     </main>

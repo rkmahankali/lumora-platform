@@ -24,6 +24,13 @@ interface PrototypeCreator {
   bio: string;
 }
 
+/**
+ * The prototype's demo rates (£160–£450/hr) sit above the UK market (roughly £125–£175/hr
+ * for events). Demo creators are repriced to undercut it; real creators set their own rate.
+ */
+const DEMO_PRICE_FACTOR = 0.45;
+const demoRatePence = (pounds: number) => Math.round((pounds * DEMO_PRICE_FACTOR) / 5) * 5 * 100;
+
 const PROTOTYPE_SEED = fileURLToPath(new URL('../../../js/seed-data.js', import.meta.url));
 
 /** Converts the prototype's demo creators (js/seed-data.js) into API creator records. */
@@ -43,7 +50,7 @@ export function loadSeedCreators(path = PROTOTYPE_SEED): Creator[] {
       area: p.loc,
       specialties: p.specs,
       bio: p.bio,
-      hourlyRatePence: p.price * 100,
+      hourlyRatePence: demoRatePence(p.price),
       ratingSum: Math.round(p.rating * p.reviews),
       ratingCount: p.reviews,
       completedBookings: p.bookings,

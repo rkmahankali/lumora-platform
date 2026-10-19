@@ -1,5 +1,6 @@
 import {
   canTransition,
+  computeQuote,
   createBookingSchema,
   creatorProfileSchema,
   crewResponseSchema,
@@ -163,6 +164,13 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
       };
     });
     const ts = iso();
+    const previous = await repo.listBookingsForParty({ kind: 'user', id: me.id });
+    const quote = computeQuote({
+      hourlyRatesPence: crew.map((m) => m.hourlyRatePence),
+      hours: input.hours,
+      // Cancelled or declined requests don't use up the first-booking offer.
+      isFirstBooking: !previous.some((b) => !['cancelled', 'declined'].includes(b.status)),
+    });
     const booking: Booking = {
       id: ulid(),
       clientId: me.id,
@@ -175,7 +183,9 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
       notes: input.notes,
       crew,
       status: statusFromCrew(crew),
-      totalPence: crew.reduce((sum, m) => sum + m.hourlyRatePence * input.hours, 0),
+      subtotalPence: quote.subtotalPence,
+      discounts: quote.discounts,
+      totalPence: quote.totalPence,
       createdAt: ts,
       updatedAt: ts,
       version: 1,

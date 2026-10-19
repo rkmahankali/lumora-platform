@@ -52,7 +52,10 @@ function BookingInner() {
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div>
           <h2 style={{ margin: 0 }}>{OCCASIONS[booking.occasion]} · {booking.address}</h2>
-          <div className="muted">{booking.date} at {booking.startTime} · {booking.hours}h · {formatPence(booking.totalPence)}</div>
+          <div className="muted">
+            {booking.date} at {booking.startTime} · {booking.hours}h · {formatPence(booking.totalPence)}
+            {booking.discounts?.length ? <> (saved {formatPence(booking.discounts.reduce((s, d) => s + d.amountPence, 0))})</> : null}
+          </div>
         </div>
         <StatusBadge status={booking.status} />
       </div>

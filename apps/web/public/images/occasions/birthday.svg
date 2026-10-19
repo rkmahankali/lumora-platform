@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" role="img" aria-label="Illustration of a birthday cake with balloons"><title>Illustration of a birthday cake with balloons</title>
+<rect width="480" height="360" fill="#EAF0FA"/>
+<g><ellipse cx="110" cy="100" rx="34" ry="42" fill="#E9B84A"/><path d="M110 142v150" stroke="#9AA3B2" stroke-width="2"/>
+<ellipse cx="380" cy="90" rx="34" ry="42" fill="#E8708A"/><path d="M380 132v160" stroke="#9AA3B2" stroke-width="2"/>
+<ellipse cx="160" cy="70" rx="28" ry="36" fill="#7DA7E8"/><path d="M160 106v180" stroke="#9AA3B2" stroke-width="2"/></g>
+<rect x="150" y="230" width="180" height="70" rx="10" fill="#FFFFFF"/><rect x="170" y="180" width="140" height="56" rx="10" fill="#F6D2DB"/>
+<path d="M150 252c20 14 40-14 60 0s40-14 60 0 40-14 60 0" stroke="#E8708A" stroke-width="8" fill="none"/>
+<g fill="#E9B84A"><rect x="200" y="150" width="8" height="30" rx="3"/><rect x="236" y="146" width="8" height="34" rx="3"/><rect x="272" y="150" width="8" height="30" rx="3"/></g>
+<g fill="#F2894B"><ellipse cx="204" cy="142" rx="5" ry="8"/><ellipse cx="240" cy="138" rx="5" ry="8"/><ellipse cx="276" cy="142" rx="5" ry="8"/></g>
+<g fill="#E8708A"><rect x="60" y="40" width="8" height="14" transform="rotate(20 64 47)"/><rect x="420" y="190" width="8" height="14" transform="rotate(-30 424 197)"/></g>
+<g fill="#7DA7E8"><rect x="300" y="40" width="8" height="14" transform="rotate(-20 304 47)"/><rect x="40" y="220" width="8" height="14" transform="rotate(40 44 227)"/></g>
+<rect x="0" y="300" width="480" height="60" fill="#D7E1F2"/></svg>

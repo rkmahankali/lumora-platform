@@ -75,7 +75,9 @@ describe('booking lifecycle', () => {
     expect(created.status).toBe(201);
     const id = created.json.booking.id;
     expect(created.json.booking.status).toBe('requested');
-    expect(created.json.booking.totalPence).toBe(60_000);
+    // First booking: 15% off, capped at £75.
+    expect(created.json.booking.subtotalPence).toBe(60_000);
+    expect(created.json.booking.totalPence).toBe(52_500);
 
     // The creator sees the invitation; strangers cannot.
     expect((await call<{ bookings: Booking[] }>('GET', '/bookings', CREATOR)).json.bookings.map((b) => b.id)).toEqual([id]);
@@ -121,6 +123,15 @@ describe('booking lifecycle', () => {
 
     const creator = await becomeCreator(CREATOR);
     expect((await call('POST', '/bookings', CREATOR, bookingInput(creator.id))).status).toBe(400);
+  });
+
+  it('only gives the first-booking offer once', async () => {
+    const creator = await becomeCreator(CREATOR);
+    const first = await call('POST', '/bookings', CLIENT, bookingInput(creator.id));
+    const second = await call('POST', '/bookings', CLIENT, bookingInput(creator.id));
+    expect(first.json.booking.discounts.map((d: { code: string }) => d.code)).toEqual(['FIRST15']);
+    expect(second.json.booking.discounts).toEqual([]);
+    expect(second.json.booking.totalPence).toBe(60_000);
   });
 
   it('lets the client cancel before the shoot but not after', async () => {

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { creatorRating, formatPence, isFinal, OCCASIONS, STATUS_LABELS, type CrewRole, type Occasion } from '@lumora/shared';
+import { cheapestRate, computeQuote, creatorRating, formatPence, isFinal, OCCASIONS, OFFERS, RATE_CARDS, STATUS_LABELS, type CrewRole, type Occasion } from '@lumora/shared';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
@@ -14,6 +14,15 @@ const SUGGESTIONS: { label: string; role?: CrewRole; icon: IconName }[] = [
   { label: 'Drone', role: 'drone', icon: 'airplane-outline' },
   { label: 'Crew', icon: 'people-outline' },
 ];
+
+const RATE_ICONS: Record<string, IconName> = {
+  birthday: 'gift-outline',
+  portraits: 'person-outline',
+  wedding: 'heart-outline',
+  corporate: 'briefcase-outline',
+  'real-estate': 'home-outline',
+  food: 'restaurant-outline',
+};
 
 const OCCASION_ROWS: { occasion: Occasion; icon: IconName; hint: string }[] = [
   { occasion: 'wedding', icon: 'heart-outline', hint: 'Ceremony to first dance' },
@@ -84,17 +93,49 @@ export default function Home() {
           ))}
         </View>
 
-        <Pressable onPress={() => router.push('/search')} style={{ backgroundColor: t.surface, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Pressable onPress={() => router.push('/search')} style={{ backgroundColor: t.solid, borderRadius: 16, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <View style={{ flex: 1, gap: 4 }}>
-            <T kind="h2">Book a whole crew</T>
-            <T kind="muted">Up to five creators, one booking, one chat.</T>
-            <Text style={{ color: t.text, fontWeight: '700', marginTop: 6 }}>Build your crew →</Text>
+            <Text style={{ color: t.gold, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{OFFERS.firstBooking.code}</Text>
+            <Text style={{ color: t.onSolid, fontSize: 20, fontWeight: '800' }}>15% off your first booking</Text>
+            <Text style={{ color: t.onSolid, opacity: 0.7 }}>Applied automatically. Plus {OFFERS.crew.label.toLowerCase()}.</Text>
           </View>
-          <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.gold, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="people" size={30} color="#0B0B0C" />
+          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: t.gold, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="pricetag" size={26} color="#0B0B0C" />
           </View>
         </Pressable>
 
+        <T kind="h2">Rate cards</T>
+      </View>
+
+      <FlatList
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        data={RATE_CARDS}
+        keyExtractor={(c) => c.occasion}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingTop: 12 }}
+        renderItem={({ item: card }) => {
+          const rate = cheapestRate(popular.data?.creators ?? [], card.role);
+          const plain = rate ? computeQuote({ hourlyRatesPence: [rate], hours: card.hours, isFirstBooking: false }).totalPence : null;
+          const offer = rate ? computeQuote({ hourlyRatesPence: [rate], hours: card.hours, isFirstBooking: true }).totalPence : null;
+          return (
+            <Pressable onPress={() => router.push(`/search?role=${card.role}`)} style={{ width: 200, backgroundColor: t.surface, borderRadius: 16, overflow: 'hidden' }}>
+              <View style={{ height: 84, backgroundColor: t.line, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={RATE_ICONS[card.occasion] ?? 'camera-outline'} size={36} color={t.text} />
+              </View>
+              <View style={{ padding: 14, gap: 4 }}>
+                <Text numberOfLines={1} style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>{card.name}</Text>
+                <Text style={{ color: t.muted, fontSize: 13 }}>{card.hours}h · {card.role}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 4 }}>
+                  <Text style={{ color: t.text, fontSize: 20, fontWeight: '800' }}>{offer ? formatPence(offer) : '—'}</Text>
+                  {plain ? <Text style={{ color: t.faint, textDecorationLine: 'line-through' }}>{formatPence(plain)}</Text> : null}
+                </View>
+              </View>
+            </Pressable>
+          );
+        }}
+      />
+
+      <View style={{ paddingHorizontal: 16, paddingTop: 24 }}>
         <T kind="h2">Top rated in London</T>
       </View>
 

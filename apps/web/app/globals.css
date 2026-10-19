@@ -170,22 +170,9 @@ td:last-child { text-align: right; font-family: var(--mono); }
 .proof strong { font-size: 28px; letter-spacing: -0.03em; }
 .proof span { color: var(--muted); font-size: 14px; }
 
-.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.tile { background: var(--surface-2); border-radius: 12px; padding: 18px; display: flex; justify-content: space-between; gap: 12px; text-decoration: none; min-height: 104px; transition: background 0.15s; }
-.tile:hover { background: var(--surface-3); }
-.tile strong { display: block; font-size: 17px; margin-bottom: 4px; }
-.tile span { color: var(--muted); font-size: 14px; }
-.tile-icon { align-self: end; color: var(--text) !important; }
 
 .split-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
 @media (min-width: 900px) { .split-2 { grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; } }
-.price-list { display: grid; border-top: 1px solid var(--line); }
-.price-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-.price-row > span:first-child { display: grid; gap: 2px; }
-.price-row strong { font-size: 17px; }
-.price-row .price { color: var(--muted); white-space: nowrap; }
-.price-row .price strong { color: var(--text); font-size: 20px; }
-.price-row:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .steps li { display: grid; gap: 8px; align-content: start; }
@@ -221,3 +208,55 @@ td:last-child { text-align: right; font-family: var(--mono); }
 .footer-legal { color: #8a8a8a; font-size: 13px; margin: 0; }
 .hero > *, .split-2 > * { min-width: 0; }
 @media (max-width: 560px) { .book-form .btn-lg { width: 100%; } .hero { padding-top: 32px; } }
+
+/* ── Home v2: explore cards, rate cards, offers, plan ahead ─────────── */
+.hero-city { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; margin: 0 0 12px; }
+.offer-inline { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 14px; color: var(--gold-ink); font-weight: 500; }
+.section-head { display: flex; justify-content: space-between; align-items: end; gap: 8px 24px; flex-wrap: wrap; margin-bottom: 20px; }
+.section-head .section-title { margin: 0; }
+.section-head p { margin: 0; max-width: 460px; }
+
+.explore { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); }
+.explore-card { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 12px; align-items: center; background: var(--surface-2); border-radius: 12px; padding: 16px 16px 16px 20px; text-decoration: none; transition: background 0.15s; }
+.explore-card:hover { background: var(--surface-3); }
+.explore-text { display: grid; gap: 6px; align-content: start; }
+.explore-text strong { font-size: 18px; }
+.explore-text > span:not(.details-pill) { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.explore-card img { width: 132px; height: 100px; object-fit: cover; border-radius: 10px; }
+.details-pill { justify-self: start; margin-top: 6px; background: var(--bg); color: var(--text); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; }
+
+.rate-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.rate-card { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; background: var(--surface); }
+.rate-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.rate-body { padding: 18px; display: grid; gap: 14px; align-content: start; }
+.rate-name { font-size: 18px; }
+.rate-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; color: var(--muted); font-size: 14px; }
+.rate-body li { display: flex; gap: 8px; align-items: center; }
+.rate-price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rate-price strong { font-size: 28px; letter-spacing: -0.03em; }
+.rate-price s { color: var(--faint); }
+.rate-from { color: var(--muted); font-size: 14px; }
+.rate-offer { background: var(--gold-soft); color: var(--gold-ink); border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 600; }
+
+.offers { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.offer-card { border-radius: 16px; padding: 28px; display: grid; gap: 10px; align-content: start; background: var(--surface-2); }
+.offer-card strong { font-size: clamp(22px, 3vw, 28px); letter-spacing: -0.02em; line-height: 1.15; }
+.offer-card > span:not(.offer-code) { color: var(--muted); }
+.offer-card .btn { justify-self: start; margin-top: 8px; }
+.offer-card.dark { background: #000; color: #fff; }
+.offer-card.dark > span:not(.offer-code) { color: #b3b3b3; }
+.offer-code { justify-self: start; font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; border: 1px dashed currentColor; border-radius: 6px; padding: 3px 8px; opacity: 0.8; }
+
+.plan { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; } }
+.plan-form { background: var(--surface-2); border-radius: 16px; padding: 28px; display: grid; gap: 12px; }
+.plan-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.plan-form .field { background: var(--bg); }
+.plan-benefits { display: grid; gap: 14px; align-content: start; }
+.plan-benefits img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 16px; }
+.plan-benefits strong { font-size: 20px; }
+.plan-benefits ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.plan-benefits li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.45; }
+
+.biz-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; margin-bottom: 4px; }
+@media (max-width: 420px) { .explore-card { grid-template-columns: minmax(0, 1fr) 96px; } .explore-card img { width: 96px; height: 80px; } }

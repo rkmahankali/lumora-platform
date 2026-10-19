@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Discount } from './pricing';
 
 export const OCCASIONS = {
   wedding: 'Wedding',
@@ -115,6 +116,10 @@ export interface Booking {
   notes: string;
   crew: CrewMember[];
   status: BookingStatus;
+  /** Sum of crew hourly rates × hours, before offers. */
+  subtotalPence?: number;
+  discounts?: Discount[];
+  /** What the client pays, after offers. */
   totalPence: number;
   createdAt: string;
   updatedAt: string;
