@@ -5,19 +5,19 @@ import { usePathname } from 'next/navigation';
 import { useRuntime } from '@/lib/runtime';
 
 const LINKS = [
-  ['/creators/', 'Book a creator'],
-  ['/earn/', 'Earn as a creator'],
-  ['/bookings/', 'My bookings'],
+  ['/creators/', 'Book'],
+  ['/earn/', 'Earn'],
+  ['/bookings/', 'Bookings'],
 ] as const;
 
 export function Header() {
-  const { session, devMode } = useRuntime();
+  const { session, devMode, ready } = useRuntime();
   const path = usePathname();
   return (
     <header className="header">
       <div className="wrap">
         <Link className="logo" href="/">
-          Lumora<span>.</span>
+          Lumora
         </Link>
         <nav className="nav">
           {LINKS.map(([href, label]) => (
@@ -26,10 +26,15 @@ export function Header() {
             </Link>
           ))}
         </nav>
-        {devMode && <span className="badge plain">local dev</span>}
-        <Link className="btn small ghost" href={session ? '/account/' : '/signin/'}>
-          {session ? session.name.split(' ')[0] : 'Sign in'}
-        </Link>
+        {ready && devMode && <span className="badge plain">local dev</span>}
+        {session ? (
+          <Link className="nav-pill" href="/account/">{session.name.split(' ')[0]}</Link>
+        ) : (
+          <>
+            <Link className="nav-plain" href="/signin/">Log in</Link>
+            <Link className="nav-pill" href="/signin/">Sign up</Link>
+          </>
+        )}
       </div>
     </header>
   );

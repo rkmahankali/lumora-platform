@@ -33,6 +33,8 @@ interface Runtime {
   session: Session | null;
   /** false until the stored session has been read */
   sessionReady: boolean;
+  /** false until /config.json has loaded; pages render their shell before this */
+  ready: boolean;
   devMode: boolean;
   crew: CrewPick[];
   setCrew: (crew: CrewPick[]) => void;
@@ -58,17 +60,17 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => {
-    if (!config) return null;
-    const devMode = !config.userPoolClientId;
+    const cfg = config ?? LOCAL_CONFIG;
+    const devMode = !cfg.userPoolClientId;
     const auth = new AuthClient(
-      devMode ? { mode: 'dev' } : { mode: 'cognito', region: config.region!, userPoolClientId: config.userPoolClientId! },
+      devMode ? { mode: 'dev' } : { mode: 'cognito', region: cfg.region!, userPoolClientId: cfg.userPoolClientId! },
       browserStorage,
     );
-    return { config, auth, devMode, api: new LumoraApi(config.apiUrl, () => auth.getIdToken()) };
+    return { config: cfg, ready: !!config, auth, devMode, api: new LumoraApi(cfg.apiUrl, () => auth.getIdToken()) };
   }, [config]);
 
   useEffect(() => {
-    if (!value) return;
+    if (!value.ready) return;
     value.auth.currentSession().then(setSession);
     return value.auth.onChange(setSession);
   }, [value]);
@@ -82,7 +84,8 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  if (!value) return null;
+  // Children render before config loads (and during static export) so pages ship real HTML;
+  // data loading waits for `ready`.
   return <RuntimeContext.Provider value={{ ...value, session: session ?? null, sessionReady: session !== undefined, crew, setCrew }}>{children}</RuntimeContext.Provider>;
 }
 
@@ -94,12 +97,13 @@ export function useRuntime(): Runtime {
 
 /** Loads data with the API client, re-running when `deps` change; `reload` refetches on demand. */
 export function useLoad<T>(load: (api: LumoraApi) => Promise<T>, deps: unknown[], pollMs?: number) {
-  const { api } = useRuntime();
+  const { api, ready } = useRuntime();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
+    if (!ready) return;
     let cancelled = false;
     load(api)
       .then((d) => !cancelled && (setData(d), setError(null)))
@@ -108,7 +112,7 @@ export function useLoad<T>(load: (api: LumoraApi) => Promise<T>, deps: unknown[]
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, tick, ...deps]);
+  }, [api, ready, tick, ...deps]);
 
   useEffect(() => {
     if (!pollMs) return;

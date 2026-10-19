@@ -2,7 +2,7 @@ import { STATUS_LABELS, STATUS_TIMELINE, type BookingStatus } from '@lumora/shar
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 
-const light = { bg: '#FFFFFF', surface: '#F6F6F4', text: '#0B0B0C', muted: '#5D5D63', faint: '#8E8E94', line: 'rgba(11,11,12,0.10)', solid: '#0B0B0C', onSolid: '#FFFFFF', gold: '#E9B84A', goldInk: '#8A6413', danger: '#B42318', ok: '#1A7F37' };
+const light = { bg: '#FFFFFF', surface: '#F3F3F3', text: '#000000', muted: '#5D5D63', faint: '#8E8E94', line: 'rgba(11,11,12,0.10)', solid: '#000000', onSolid: '#FFFFFF', gold: '#E9B84A', goldInk: '#8A6413', danger: '#B42318', ok: '#1A7F37' };
 const dark = { bg: '#0B0B0C', surface: '#18181B', text: '#F4F4F2', muted: '#A0A0A7', faint: '#6E6E75', line: 'rgba(255,255,255,0.09)', solid: '#F4F4F2', onSolid: '#0B0B0C', gold: '#E9B84A', goldInk: '#E9B84A', danger: '#F97066', ok: '#4ADE80' };
 export type Theme = typeof light;
 

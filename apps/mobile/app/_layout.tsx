@@ -8,6 +8,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerBackTitle: 'Back' }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="search" options={{ title: 'Find creators' }} />
         <Stack.Screen name="creator/[id]" options={{ title: 'Creator' }} />
         <Stack.Screen name="book" options={{ title: 'Book your crew' }} />
         <Stack.Screen name="booking/[id]" options={{ title: 'Booking' }} />
