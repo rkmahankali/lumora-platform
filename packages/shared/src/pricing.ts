@@ -68,6 +68,7 @@ export const RATE_CARDS: RateCard[] = [
   { occasion: 'birthday', name: 'Birthday and party', role: 'photographer', hours: 2, includes: ['2 hours of coverage', 'Candids and group shots', 'Instant confirm available'], image: 'birthday' },
   { occasion: 'portraits', name: 'Portraits and headshots', role: 'photographer', hours: 1, includes: ['1 hour session', 'On location or at home', 'Families welcome'], image: 'portraits' },
   { occasion: 'wedding', name: 'Wedding essentials', role: 'photographer', hours: 6, includes: ['6 hours of coverage', 'Ceremony to first dance', 'Add a videographer anytime'], image: 'wedding' },
+  { occasion: 'pageant', name: 'Beauty pageant', role: 'photographer', hours: 4, includes: ['4 hours of coverage', 'Catwalk rounds and the crowning', 'Add a videographer for the stage'], image: 'pageant' },
   { occasion: 'corporate', name: 'Corporate event', role: 'photographer', hours: 3, includes: ['3 hours of coverage', 'Speakers, stage and networking', 'Shot list agreed in chat'], image: 'corporate' },
   { occasion: 'real-estate', name: 'Property listing', role: 'drone', hours: 1, includes: ['1 hour on site', 'Interiors plus aerial exterior', 'Listing-ready framing'], image: 'real-estate' },
   { occasion: 'food', name: 'Restaurant and menu', role: 'photographer', hours: 2, includes: ['2 hours on site', 'Dishes, drinks and the room', 'Shot list agreed in chat'], image: 'food' },

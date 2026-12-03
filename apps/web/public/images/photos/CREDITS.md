@@ -37,3 +37,12 @@ Free photos from [Unsplash](https://unsplash.com), used under the [Unsplash Lice
 | drone-4.jpg | https://unsplash.com/photos/8I423fRMwjM |
 | drone-5.jpg | https://unsplash.com/photos/4dcsLxQxSHY |
 | drone-pilot.jpg | https://unsplash.com/photos/WfpRMwkvwK0 |
+| product-1.jpg | https://unsplash.com/photos/NBVJijwnnV4 |
+| product-2.jpg | https://unsplash.com/photos/mTw_GePuRUE |
+| product-3.jpg | https://unsplash.com/photos/So4eFi-d1nc |
+| music-1.jpg | https://unsplash.com/photos/NYrVisodQ2M |
+| music-2.jpg | https://unsplash.com/photos/sqJ4tLBiurw |
+| music-3.jpg | https://unsplash.com/photos/aZ3qiq1eTRk |
+| pageant-1.jpg | https://unsplash.com/photos/NKlo7Vl34Bo |
+| pageant-2.jpg | https://unsplash.com/photos/NFFB1IvblVA |
+| pageant-3.jpg | https://unsplash.com/photos/bPK2UHAQbWg |

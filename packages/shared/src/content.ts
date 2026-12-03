@@ -122,6 +122,9 @@ const PHOTO_SETS: Partial<Record<string, string[]>> = {
   'real-estate': ['realestate-1', 'realestate-2', 'realestate-3'],
   food: ['food-1', 'food-2', 'food-3'],
   drone: ['drone-1', 'drone-4', 'drone-5'],
+  product: ['product-1', 'product-2', 'product-3'],
+  'music-video': ['music-1', 'music-2', 'music-3'],
+  pageant: ['pageant-1', 'pageant-2', 'pageant-3'],
 };
 const OCCASION_IMAGE = (o: string) => (PHOTO_SETS[o] ? PHOTO(PHOTO_SETS[o]![0]!) : `/images/occasions/${o}.svg`);
 const OCCASION_MORE = (o: string) => (PHOTO_SETS[o] ?? []).slice(1).map(PHOTO);
@@ -144,6 +147,7 @@ export const DEFAULT_CONTENT: SiteContent = {
   offers: DEFAULT_OFFERS,
   explore: [
     { occasion: 'wedding', role: 'photographer', title: 'Weddings', blurb: 'Ceremony, portraits and the first dance, by one creator or a full crew.' },
+    { occasion: 'pageant', role: 'photographer', title: 'Beauty pageants', blurb: 'Catwalk rounds, the crowning moment and contestant portfolios, from local titles to national finals.' },
     { occasion: 'birthday', role: 'photographer', title: 'Birthdays & parties', blurb: 'Candids your guests will actually share.' },
     { occasion: 'portraits', role: 'photographer', title: 'Portraits & families', blurb: 'Headshots, couples and families, at home or outdoors.' },
     { occasion: 'drone', role: 'drone', title: 'Drone & aerial', blurb: 'Venues, estates and coastlines from above, flown by a pilot.' },

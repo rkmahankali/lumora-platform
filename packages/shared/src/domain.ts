@@ -6,6 +6,7 @@ export const OCCASIONS = {
   birthday: 'Birthday & party',
   portraits: 'Portraits & headshots',
   corporate: 'Corporate event',
+  pageant: 'Beauty pageant',
   product: 'Product & e-commerce',
   'real-estate': 'Real estate',
   food: 'Restaurant & food',
