@@ -21,3 +21,12 @@ describe('content photo sets', () => {
     expect(siteContentSchema.safeParse(DEFAULT_CONTENT).success).toBe(true);
   });
 });
+
+describe('dronography section', () => {
+  it('fills in the drone section for content published before it existed', () => {
+    const { drone: _d, ...old } = DEFAULT_CONTENT;
+    const parsed = siteContentSchema.parse(old);
+    expect(parsed.drone.enabled).toBe(true);
+    expect(gallery(parsed.drone).length).toBeGreaterThanOrEqual(3);
+  });
+});

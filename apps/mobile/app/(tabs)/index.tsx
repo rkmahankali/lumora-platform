@@ -16,6 +16,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { DroneMonitor } from '@/components/DroneMonitor';
 import { Coverflow, CrossfadeImage } from '@/components/Gallery3D';
 import { resolveImage, useLoad, useRuntime } from '@/lib/runtime';
 import { Avatar, Headline, SERIF, T, useTheme } from '@/lib/ui';
@@ -170,6 +171,24 @@ export default function Home() {
           </Pressable>
         )}
       />
+
+      {content.drone?.enabled && (
+        <View style={{ marginHorizontal: 16, marginTop: 28, backgroundColor: '#15110D', borderRadius: 24, padding: 16, gap: 12 }}>
+          <Text style={{ color: t.gold, fontFamily: 'monospace', fontSize: 12, letterSpacing: 1.5 }}>{content.drone.eyebrow.toUpperCase()}</Text>
+          <Headline text={content.drone.headline} size={32} color="#FBF8F3" />
+          <Text style={{ color: '#B9ADA0' }}>{content.drone.subhead}</Text>
+          <DroneMonitor images={gallery(content.drone).map(resolveImage)} gold={t.gold} safelight={t.safelight} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/search?role=drone')}
+            style={{ backgroundColor: t.gold, borderRadius: 999, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ color: '#15110D', fontWeight: '700', fontSize: 16 }}>
+              {content.drone.ctaLabel}{fromRate('drone') ? ` · from ${formatPence(fromRate('drone')!)}/hr` : ''}
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       <SectionTitle title="Prices, upfront." />
       <FlatList

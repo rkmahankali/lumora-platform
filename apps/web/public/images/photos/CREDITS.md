@@ -1,6 +1,6 @@
 # Stand-in photos
 
-Free photos from [Unsplash](https://unsplash.com), used under the [Unsplash Licence](https://unsplash.com/license): commercial use allowed, no credit required. They're placeholders until Lumora's own shoots replace them through the admin portal (/admin/content). Each file was cropped to 1200×900.
+Free photos from [Unsplash](https://unsplash.com), used under the [Unsplash Licence](https://unsplash.com/license): commercial use allowed, no credit required. They're placeholders until Lumora's own shoots replace them through the admin portal (/admin/content). Each file was cropped to 1200×900 (drone photos 1400×1000).
 
 | File | Unsplash photo |
 |---|---|
@@ -31,3 +31,9 @@ Free photos from [Unsplash](https://unsplash.com), used under the [Unsplash Lice
 | creator-2.jpg | https://unsplash.com/photos/jkZs3Oi9pq0 |
 | creator-3.jpg | https://unsplash.com/photos/DQPP9rVLYGQ |
 | creator-4.jpg | https://unsplash.com/photos/gVbOF8mdE3U |
+| drone-1.jpg | https://unsplash.com/photos/zAzaEsB9ZL4 |
+| drone-2.jpg | https://unsplash.com/photos/Dymu1WiZVko |
+| drone-3.jpg | https://unsplash.com/photos/PyFzygP2eNg |
+| drone-4.jpg | https://unsplash.com/photos/8I423fRMwjM |
+| drone-5.jpg | https://unsplash.com/photos/4dcsLxQxSHY |
+| drone-pilot.jpg | https://unsplash.com/photos/WfpRMwkvwK0 |

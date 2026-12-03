@@ -280,6 +280,16 @@ function Editor({ live, onPublished }: { live: ContentRecord; onPublished: (r: C
           ))}
         </Section>
 
+        <Section title="Dronography" hint="Drone camera preview on the home page">
+          {toggle(['drone', 'enabled'], 'Show the drone section')}
+          {text(['drone', 'eyebrow'], 'Small line above the headline', { max: 60 })}
+          {text(['drone', 'headline'], 'Headline (the last word is set in italic)', { max: 90 })}
+          {text(['drone', 'subhead'], 'Supporting text', { area: true, max: 240 })}
+          {text(['drone', 'ctaLabel'], 'Button label', { max: 40 })}
+          <ImageField label="Aerial photo 1" value={draft.drone.image} onChange={set(['drone', 'image'])} />
+          <MoreImages value={draft.drone.images} onChange={set(['drone', 'images'])} />
+        </Section>
+
         <Section title="Creators band" hint="Polaroid pile on the home page">
           {text(['creators', 'headline'], 'Headline', { max: 90 })}
           {text(['creators', 'subhead'], 'Supporting text', { area: true, max: 240 })}

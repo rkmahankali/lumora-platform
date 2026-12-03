@@ -105,7 +105,10 @@ export function createApp({ repo, media, authenticate, now = () => new Date() }:
   // Site and app content. Short cache so admin edits reach open pages within seconds.
   app.get('/content', async (c) => {
     c.header('Cache-Control', 'public, max-age=5');
-    return c.json((await repo.getContent()) ?? defaultContentRecord());
+    const rec = (await repo.getContent()) ?? defaultContentRecord();
+    // Content published before a section existed gets that section's defaults filled in.
+    const parsed = siteContentSchema.safeParse(rec.content);
+    return c.json(parsed.success ? { ...rec, content: parsed.data } : rec);
   });
 
   // ── signed in ───────────────────────────────────────────────────────────

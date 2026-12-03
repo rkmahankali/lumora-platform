@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Icon, type IconName } from '@/components/icons';
+import { DroneMonitor } from '@/components/DroneMonitor';
 import { ArrivingCard, HeroStack, PolaroidPile, Prism, useRandomTurns } from '@/components/Motion3D';
 import { PLAN_AHEAD_IMAGE } from '@/lib/media';
 import { useLoad, useRuntime } from '@/lib/runtime';
@@ -168,6 +169,28 @@ export default function Home() {
           {sprockets}
         </div>
       </section>
+
+      {/* ── Dronography: preview the drone shot before you book ─────────── */}
+      {content.drone?.enabled && (
+        <section className="darkroom" id="drone">
+          <div className="wrap drone3">
+            <div className="stack" style={{ alignContent: 'start', gap: 18 }}>
+              <p className="eyebrow3" style={{ color: 'var(--gold)' }}>{content.drone.eyebrow}</p>
+              <h2 className="serif-title" style={{ color: '#fff' }}><Headline text={content.drone.headline} /></h2>
+              <p className="lede band-muted" style={{ margin: 0 }}>{content.drone.subhead}</p>
+              <ul className="drone-perks">
+                <li><Icon name="drone" size={18} /> Five signature moves: orbit, dronie, top-down, reveal and fly-over.</li>
+                <li><Icon name="crew" size={18} /> Add a pilot to your photographer or videographer on one booking.</li>
+                <li><Icon name="sparkle" size={18} /> {fromRate('drone') ? `Pilots from ${formatPence(fromRate('drone')!)} an hour, shown before you book.` : 'Every pilot’s hourly rate shown before you book.'}</li>
+              </ul>
+              <div className="row">
+                <Link href={searchUrl({ role: 'drone', occasion: 'drone', city })} className="btn gold btn-lg">{content.drone.ctaLabel}</Link>
+              </div>
+            </div>
+            <DroneMonitor images={gallery(content.drone)} />
+          </div>
+        </section>
+      )}
 
       {/* ── Rate cards as price tickets ───────────────────────────────────── */}
       <section className="wrap section">

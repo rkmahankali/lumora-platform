@@ -10,8 +10,31 @@ import { DEFAULT_OFFERS, RATE_CARDS } from './pricing';
 
 const text = (max: number) => z.string().trim().max(max);
 const image = z.string().trim().max(500).regex(/^(\/|https:\/\/)/, 'Use a site path (/images/…) or an https URL');
+/** Stand-in photos (free Unsplash licence, see apps/web/public/images/photos/CREDITS.md) until real shoots replace them. */
+const PHOTO = (name: string) => `/images/photos/${name}.jpg`;
+
 /** Extra photos a section cycles through after its main image (up to five in all). */
 const moreImages = z.array(image).max(4).default([]);
+
+/** The drone camera moves Lumora previews, so clients can pick the shot before they book. */
+export const DRONE_SHOTS = [
+  { id: 'orbit', name: 'Orbit', blurb: 'Circles your venue at a steady height, keeping it centre frame.', altitude: '45 m', gimbal: '−35°', speed: '6 m/s' },
+  { id: 'dronie', name: 'Dronie', blurb: 'Starts on your faces, then pulls up and back to reveal the whole place.', altitude: '12 → 60 m', gimbal: '−20°', speed: '4 m/s' },
+  { id: 'topdown', name: 'Top-down', blurb: 'Looks straight down: patterns, crowds, tables and rooftops.', altitude: '80 m', gimbal: '−90°', speed: '2 m/s' },
+  { id: 'reveal', name: 'Reveal', blurb: 'Rises over a hedge or roofline to unveil the view behind it.', altitude: '8 → 40 m', gimbal: '−10°', speed: '3 m/s' },
+  { id: 'flyover', name: 'Fly-over', blurb: 'Glides low and steady along a drive, river or coastline.', altitude: '25 m', gimbal: '−45°', speed: '9 m/s' },
+] as const;
+export type DroneShot = (typeof DRONE_SHOTS)[number];
+
+const DEFAULT_DRONE = {
+  enabled: true,
+  eyebrow: 'Dronography',
+  headline: 'Your day, seen from the sky.',
+  subhead: 'Book a drone pilot on their own or add one to your crew. Preview the camera move you want before you book.',
+  ctaLabel: 'Book a drone pilot',
+  image: PHOTO('drone-1'),
+  images: ['drone-2', 'drone-3', 'drone-4', 'drone-5'].map(PHOTO),
+};
 
 export const siteContentSchema = z.object({
   announcement: z.object({
@@ -58,6 +81,17 @@ export const siteContentSchema = z.object({
       }),
     )
     .max(12),
+  drone: z
+    .object({
+      enabled: z.boolean(),
+      eyebrow: text(60),
+      headline: text(90).min(3),
+      subhead: text(240),
+      ctaLabel: text(40).min(2),
+      image,
+      images: moreImages,
+    })
+    .default(DEFAULT_DRONE),
   creators: z.object({
     headline: text(90).min(3),
     subhead: text(240),
@@ -80,8 +114,6 @@ export interface ContentRecord {
   updatedBy: string;
 }
 
-/** Stand-in photos (free Unsplash licence, see apps/web/public/images/photos/CREDITS.md) until real shoots replace them. */
-const PHOTO = (name: string) => `/images/photos/${name}.jpg`;
 const PHOTO_SETS: Partial<Record<string, string[]>> = {
   wedding: ['wedding-1', 'wedding-2', 'wedding-3'],
   birthday: ['birthday-1', 'birthday-2', 'birthday-3'],
@@ -89,6 +121,7 @@ const PHOTO_SETS: Partial<Record<string, string[]>> = {
   corporate: ['corporate-1', 'corporate-2', 'corporate-3'],
   'real-estate': ['realestate-1', 'realestate-2', 'realestate-3'],
   food: ['food-1', 'food-2', 'food-3'],
+  drone: ['drone-1', 'drone-4', 'drone-5'],
 };
 const OCCASION_IMAGE = (o: string) => (PHOTO_SETS[o] ? PHOTO(PHOTO_SETS[o]![0]!) : `/images/occasions/${o}.svg`);
 const OCCASION_MORE = (o: string) => (PHOTO_SETS[o] ?? []).slice(1).map(PHOTO);
@@ -113,6 +146,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     { occasion: 'wedding', role: 'photographer', title: 'Weddings', blurb: 'Ceremony, portraits and the first dance, by one creator or a full crew.' },
     { occasion: 'birthday', role: 'photographer', title: 'Birthdays & parties', blurb: 'Candids your guests will actually share.' },
     { occasion: 'portraits', role: 'photographer', title: 'Portraits & families', blurb: 'Headshots, couples and families, at home or outdoors.' },
+    { occasion: 'drone', role: 'drone', title: 'Drone & aerial', blurb: 'Venues, estates and coastlines from above, flown by a pilot.' },
     { occasion: 'real-estate', role: 'drone', title: 'Property', blurb: 'Interiors and aerial exteriors that get listings noticed.' },
     { occasion: 'corporate', role: 'photographer', title: 'Corporate events', blurb: 'Conferences, launches and team days, start to finish.' },
     { occasion: 'food', role: 'photographer', title: 'Food & restaurants', blurb: 'Menus and signature dishes that make people hungry.' },
@@ -120,6 +154,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     { occasion: 'music-video', role: 'videographer', title: 'Music & performance', blurb: 'Gigs, promos and behind-the-scenes reels.' },
   ].map((e) => ({ ...e, enabled: true, image: OCCASION_IMAGE(e.occasion), images: OCCASION_MORE(e.occasion) })) as SiteContent['explore'],
   rateCards: RATE_CARDS.map((c) => ({ enabled: true, occasion: c.occasion, name: c.name, role: c.role, hours: c.hours, includes: [...c.includes], image: OCCASION_IMAGE(c.image) })),
+  drone: DEFAULT_DRONE,
   creators: {
     headline: 'Get booked. Get better. Get seen.',
     subhead: 'One membership for photographers, videographers and drone pilots: paid work near you, the tools to deliver it and the exposure to grow.',
