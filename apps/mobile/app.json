@@ -21,8 +21,20 @@
         {
           "locationWhenInUsePermission": "Lumora shares your location with your client while you are on the way to and at a shoot."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-font"
     ],
-    "experiments": { "typedRoutes": false }
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Lumora",
+      "shortName": "Lumora",
+      "themeColor": "#15110D",
+      "backgroundColor": "#FBF8F3"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

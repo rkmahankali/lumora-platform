@@ -15,3 +15,4 @@ apps/mobile/android/
 apps/web/public/config.json
 cdk-outputs.json
 apps/mobile/.env
+apps/mobile/dist/

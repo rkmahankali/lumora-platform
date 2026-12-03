@@ -243,6 +243,8 @@ export const creatorProfileSchema = z.object({
   languages: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
   equipment: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   plan: z.enum(['standard', 'premium']).default('standard'),
+  /** Accept requests automatically; creators turn this on when they are free to take work. */
+  instantConfirm: z.boolean().optional(),
   portfolioUrl: z.union([z.url({ protocol: /^https?$/ }), z.literal('')]).optional(),
   instagram: z.string().trim().regex(/^@?[\w.]{1,30}$/, 'Use your Instagram handle').or(z.literal('')).optional(),
   /** A referral code from another creator; only applied when the profile is first created. */

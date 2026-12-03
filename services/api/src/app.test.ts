@@ -86,6 +86,15 @@ describe('creator onboarding', () => {
     expect(pub.json.creator.verification).toBeUndefined();
   });
 
+  it('lets creators turn instant confirm on and off', async () => {
+    const creator = await becomeCreator(CREATOR);
+    expect(creator.instantConfirm).toBe(false);
+    const on = await call<{ creator: Creator }>('PUT', '/me/creator', CREATOR, { name: creator.name, roles: creator.roles, city: creator.city, hourlyRatePence: creator.hourlyRatePence, instantConfirm: true });
+    expect(on.json.creator.instantConfirm).toBe(true);
+    const booking = await call<{ booking: Booking }>('POST', '/bookings', CLIENT, bookingInput(creator.id));
+    expect(booking.json.booking.status).toBe('booked');
+  });
+
   it('rejects an unknown referral code instead of silently dropping it', async () => {
     const res = await call('PUT', '/me/creator', OTHER, { name: 'Nia', roles: ['photographer'], city: 'Leeds', hourlyRatePence: 9_000, referralCode: 'NOPE-0000' });
     expect(res.status).toBe(400);

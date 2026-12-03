@@ -2,12 +2,29 @@ import { STATUS_LABELS, STATUS_TIMELINE, type BookingStatus } from '@lumora/shar
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, useColorScheme, type TextInputProps, type ViewStyle } from 'react-native';
 
-const light = { bg: '#FFFFFF', surface: '#F3F3F3', text: '#000000', muted: '#5D5D63', faint: '#8E8E94', line: 'rgba(11,11,12,0.10)', solid: '#000000', onSolid: '#FFFFFF', gold: '#E9B84A', goldInk: '#8A6413', danger: '#B42318', ok: '#1A7F37' };
-const dark = { bg: '#0B0B0C', surface: '#18181B', text: '#F4F4F2', muted: '#A0A0A7', faint: '#6E6E75', line: 'rgba(255,255,255,0.09)', solid: '#F4F4F2', onSolid: '#0B0B0C', gold: '#E9B84A', goldInk: '#E9B84A', danger: '#F97066', ok: '#4ADE80' };
+const light = { bg: '#FBF8F3', surface: '#F2EDE4', card: '#FFFFFF', text: '#15110D', muted: '#6B625A', faint: '#978D83', line: 'rgba(21,17,13,0.12)', solid: '#15110D', onSolid: '#FBF8F3', gold: '#F0A530', goldInk: '#8F5300', safelight: '#D2452F', danger: '#B42318', ok: '#1A7F37' };
+const dark = { bg: '#100D0B', surface: '#211C18', card: '#1A1613', text: '#F3ECE2', muted: '#B3A89C', faint: '#7D746B', line: 'rgba(243,236,226,0.10)', solid: '#F3ECE2', onSolid: '#15110D', gold: '#F0A530', goldInk: '#F0A530', safelight: '#D2452F', danger: '#F97066', ok: '#4ADE80' };
 export type Theme = typeof light;
 
 export function useTheme(): Theme {
   return useColorScheme() === 'dark' ? dark : light;
+}
+
+/** Font family names registered in app/_layout.tsx. */
+export const SERIF = 'InstrumentSerif_400Regular';
+export const SERIF_ITALIC = 'InstrumentSerif_400Regular_Italic';
+
+/** Brand headline: editorial serif with the last word in italic amber, matching the website. */
+export function Headline({ text, size = 40, color, accent }: { text: string; size?: number; color?: string; accent?: string }) {
+  const t = useTheme();
+  const i = text.trimEnd().lastIndexOf(' ');
+  const base = { fontFamily: SERIF, fontSize: size, lineHeight: size * 1.02, color: color ?? t.text, letterSpacing: -0.3 };
+  if (i < 0) return <Text style={base}>{text}</Text>;
+  return (
+    <Text style={base}>
+      {text.slice(0, i)} <Text style={{ fontFamily: SERIF_ITALIC, color: accent ?? t.goldInk }}>{text.slice(i + 1)}</Text>
+    </Text>
+  );
 }
 
 export function Screen({ children, style }: { children: ReactNode; style?: ViewStyle }) {

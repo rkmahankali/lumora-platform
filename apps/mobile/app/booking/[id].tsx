@@ -1,9 +1,9 @@
-import { CREW_ROLES, formatPence, nextCrewStatus, OCCASIONS, STATUS_LABELS, type LocationPing } from '@lumora/shared';
+import { CREW_ROLES, formatPence, nextCrewStatus, OCCASIONS, STATUS_LABELS } from '@lumora/shared';
 import * as Location from 'expo-location';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { CrewMap } from '@/components/CrewMap';
 import { useLoad, useRuntime } from '@/lib/runtime';
 import { Button, Card, Field, row, T, Timeline, useTheme } from '@/lib/ui';
 
@@ -111,22 +111,6 @@ export default function BookingScreen() {
         </Card>
       )}
     </ScrollView>
-  );
-}
-
-function CrewMap({ locations, names }: { locations: LocationPing[]; names: Record<string, string> }) {
-  const first = locations[0];
-  return (
-    <View style={{ height: 240, borderRadius: 14, overflow: 'hidden' }}>
-      <MapView
-        style={{ flex: 1 }}
-        region={{ latitude: first?.lat ?? 51.5072, longitude: first?.lng ?? -0.1276, latitudeDelta: 0.05, longitudeDelta: 0.05 }}
-      >
-        {locations.map((l) => (
-          <Marker key={l.creatorId} coordinate={{ latitude: l.lat, longitude: l.lng }} title={names[l.creatorId]} pinColor="#E9B84A" />
-        ))}
-      </MapView>
-    </View>
   );
 }
 

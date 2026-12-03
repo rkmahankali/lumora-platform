@@ -15,8 +15,9 @@
     "dev:mobile": "npm run start -w @lumora/mobile",
     "build:web": "npm run build -w @lumora/web",
     "synth": "npm run synth -w @lumora/infra",
-    "deploy": "npm run build:web && npm run deploy -w @lumora/infra",
-    "seed": "npm run seed -w @lumora/api"
+    "deploy": "npm run build:web && npm run build:app-web && npm run deploy -w @lumora/infra",
+    "seed": "npm run seed -w @lumora/api",
+    "build:app-web": "npm run export:web -w @lumora/mobile"
   },
   "devDependencies": {
     "typescript": "~6.0.3"

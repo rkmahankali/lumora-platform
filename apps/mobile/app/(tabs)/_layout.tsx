@@ -25,6 +25,7 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="home" color={color as string} size={size} />,
         }}
       />
+      <Tabs.Screen name="studio" options={{ title: 'Studio', headerTitle: 'Creator studio', tabBarIcon: ({ color, size }) => <Ionicons name="aperture-outline" color={color as string} size={size} /> }} />
       <Tabs.Screen name="bookings" options={{ title: 'Bookings', tabBarIcon: ({ color, size }) => <Ionicons name="receipt-outline" color={color as string} size={size} /> }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: ({ color, size }) => <Ionicons name="person-circle-outline" color={color as string} size={size} /> }} />
     </Tabs>

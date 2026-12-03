@@ -1,18 +1,21 @@
-import { AuthClient, LumoraApi, type CrewRole, type KeyValueStorage, type Session } from '@lumora/shared';
-import * as SecureStore from 'expo-secure-store';
+import { AuthClient, defaultContentRecord, LumoraApi, type ContentRecord, type CrewRole, type Session, type SiteContent } from '@lumora/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import { storage } from './storage';
 
 const userPoolClientId = process.env.EXPO_PUBLIC_USER_POOL_CLIENT_ID;
 /** Without deployed settings the app uses the local in-memory API (10.0.2.2 is the host from the Android emulator). */
 const apiUrl = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
 export const devMode = !userPoolClientId;
+/** Where the website (and its /images and /media files) is served; content image paths are relative to it. */
+const webUrl = process.env.EXPO_PUBLIC_WEB_URL || 'http://localhost:3000';
 
-const storage: KeyValueStorage = {
-  getItem: (k) => SecureStore.getItemAsync(k.replace(/[^\w.-]/g, '_')),
-  setItem: (k, v) => SecureStore.setItemAsync(k.replace(/[^\w.-]/g, '_'), v),
-  removeItem: (k) => SecureStore.deleteItemAsync(k.replace(/[^\w.-]/g, '_')),
-};
+export function resolveImage(path: string): string {
+  return path.startsWith('/') ? `${webUrl.replace(/\/$/, '')}${path}` : path;
+}
+
+/** How often the app checks for newly published content while open. */
+const CONTENT_POLL_MS = 30_000;
 
 export interface CrewPick {
   creatorId: string;
@@ -28,6 +31,7 @@ interface Runtime {
   sessionReady: boolean;
   crew: CrewPick[];
   setCrew: (crew: CrewPick[]) => void;
+  content: SiteContent;
 }
 
 const RuntimeContext = createContext<Runtime | null>(null);
@@ -35,6 +39,7 @@ const RuntimeContext = createContext<Runtime | null>(null);
 export function RuntimeProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [crew, setCrew] = useState<CrewPick[]>([]);
+  const [contentRecord, setContentRecord] = useState<ContentRecord>(defaultContentRecord);
 
   const { auth, api } = useMemo(() => {
     const auth = new AuthClient(
@@ -49,8 +54,24 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     return auth.onChange(setSession);
   }, [auth]);
 
+  // Published content: fetch now, then refresh on a timer and whenever the app comes back to the foreground.
+  useEffect(() => {
+    const load = () =>
+      api.getContent().then(
+        (r) => setContentRecord((cur) => (r.version !== cur.version ? r : cur)),
+        () => undefined,
+      );
+    load();
+    const t = setInterval(load, CONTENT_POLL_MS);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && load());
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [api]);
+
   return (
-    <RuntimeContext.Provider value={{ auth, api, session: session ?? null, sessionReady: session !== undefined, crew, setCrew }}>
+    <RuntimeContext.Provider value={{ auth, api, session: session ?? null, sessionReady: session !== undefined, crew, setCrew, content: contentRecord.content }}>
       {children}
     </RuntimeContext.Provider>
   );

@@ -1,8 +1,11 @@
+import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic, useFonts } from '@expo-google-fonts/instrument-serif';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { RuntimeProvider } from '@/lib/runtime';
 
 export default function RootLayout() {
+  // Render straight away; headlines fall back to the system font until the serif loads.
+  useFonts({ InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic });
   return (
     <RuntimeProvider>
       <StatusBar style="auto" />
