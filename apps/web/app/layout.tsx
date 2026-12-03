@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Instrument_Serif } from 'next/font/google';
 import { Announcement } from '@/components/Announcement';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
+import { SiteChrome } from '@/components/SiteChrome';
 import { RuntimeProvider } from '@/lib/runtime';
 import './globals.css';
 
@@ -25,10 +26,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-GB" className={`${sans.variable} ${mono.variable} ${serif.variable}`}>
       <body>
         <RuntimeProvider>
-          <Announcement />
-          <Header />
+          <SiteChrome>
+            <Announcement />
+            <Header />
+          </SiteChrome>
           {children}
-          <Footer />
+          <SiteChrome>
+            <Footer />
+          </SiteChrome>
         </RuntimeProvider>
       </body>
     </html>

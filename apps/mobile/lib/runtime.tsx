@@ -14,6 +14,9 @@ export function resolveImage(path: string): string {
   return path.startsWith('/') ? `${webUrl.replace(/\/$/, '')}${path}` : path;
 }
 
+/** A page on the website, e.g. a client gallery's live link. */
+export const webLink = (path: string) => `${webUrl.replace(/\/$/, '')}${path}`;
+
 /** How often the app checks for newly published content while open. */
 const CONTENT_POLL_MS = 30_000;
 

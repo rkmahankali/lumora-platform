@@ -86,8 +86,9 @@ export class LumoraStack extends Stack {
       depsLockFilePath: repoPath('package-lock.json'),
       runtime: lambda.Runtime.NODEJS_22_X,
       architecture: lambda.Architecture.ARM_64,
-      memorySize: 512,
-      timeout: Duration.seconds(10),
+      // Opening a large client gallery signs a few links per photo, so allow more CPU and time.
+      memorySize: 1024,
+      timeout: Duration.seconds(28),
       environment: { TABLE_NAME: table.tableName, NODE_OPTIONS: '--enable-source-maps' },
       bundling: {
         minify: true,
@@ -105,7 +106,7 @@ export class LumoraStack extends Stack {
       apiName: `lumora-${props.stage}`,
       corsPreflight: {
         allowOrigins: ['*'],
-        allowHeaders: ['authorization', 'content-type'],
+        allowHeaders: ['authorization', 'content-type', 'x-gallery-code'],
         allowMethods: [apigw.CorsHttpMethod.ANY],
         maxAge: Duration.hours(1),
       },
@@ -116,6 +117,10 @@ export class LumoraStack extends Stack {
     });
     for (const path of ['/health', '/creators', '/creators/{id}', '/content']) {
       httpApi.addRoutes({ path, methods: [apigw.HttpMethod.GET], integration });
+    }
+    // Client gallery share links are public; the API checks the link's token and access code.
+    for (const path of ['/g/{token}', '/g/{token}/{proxy+}']) {
+      httpApi.addRoutes({ path, methods: [apigw.HttpMethod.GET, apigw.HttpMethod.POST], integration });
     }
     httpApi.addRoutes({
       path: '/{proxy+}',
@@ -159,6 +164,12 @@ export class LumoraStack extends Stack {
       code: cloudfront.FunctionCode.fromInline(`
 function handler(event) {
   var req = event.request;
+  // Client gallery share links (/g/<token>) all load the one gallery page, which reads the token.
+  var parts = req.uri.split('/');
+  if (parts[1] === 'g' && parts[2] && parts[2].indexOf('.') < 0 && (parts.length === 3 || (parts.length === 4 && parts[3] === ''))) {
+    req.uri = '/g/index.html';
+    return req;
+  }
   if (req.uri.endsWith('/')) req.uri += 'index.html';
   else if (!req.uri.split('/').pop().includes('.')) req.uri += '/index.html';
   return req;
@@ -196,6 +207,54 @@ function handler(event) {
     mediaBucket.grantPut(apiFn);
     apiFn.addEnvironment('MEDIA_BUCKET', mediaBucket.bucketName);
     apiFn.addEnvironment('MEDIA_BASE_URL', `https://${distribution.distributionDomainName}`);
+
+    // ── Client galleries: private photos and videos, reached only through short-lived signed links ──
+    const galleryBucket = new s3.Bucket(this, 'GalleryBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      removalPolicy,
+      autoDeleteObjects: !isProd,
+      // Browsers upload with presigned PUTs and load photos with presigned GETs.
+      cors: [
+        {
+          allowedMethods: [s3.HttpMethods.PUT, s3.HttpMethods.GET, s3.HttpMethods.HEAD],
+          allowedOrigins: ['*'],
+          allowedHeaders: ['*'],
+          exposedHeaders: ['ETag', 'Content-Length'],
+          maxAge: 3600,
+        },
+      ],
+      lifecycleRules: [
+        { prefix: 'zips/', expiration: Duration.days(7) },
+        { abortIncompleteMultipartUploadAfter: Duration.days(2) },
+      ],
+    });
+    const zipFn = new nodejs.NodejsFunction(this, 'GalleryZipFn', {
+      entry: repoPath('services/api/src/zip.ts'),
+      depsLockFilePath: repoPath('package-lock.json'),
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 1024,
+      timeout: Duration.minutes(15),
+      retryAttempts: 0,
+      environment: { GALLERY_BUCKET: galleryBucket.bucketName, NODE_OPTIONS: '--enable-source-maps' },
+      bundling: {
+        minify: true,
+        sourceMap: true,
+        format: nodejs.OutputFormat.ESM,
+        mainFields: ['module', 'main'],
+        banner: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
+      },
+      logGroup: new logs.LogGroup(this, 'GalleryZipLogs', { retention: logs.RetentionDays.ONE_MONTH, removalPolicy }),
+    });
+    galleryBucket.grantRead(zipFn);
+    galleryBucket.grantPut(zipFn, 'zips/*');
+    galleryBucket.grantReadWrite(apiFn);
+    galleryBucket.grantDelete(apiFn);
+    zipFn.grantInvoke(apiFn);
+    apiFn.addEnvironment('GALLERY_BUCKET', galleryBucket.bucketName);
+    apiFn.addEnvironment('ZIP_FUNCTION', zipFn.functionName);
 
     const webOut = repoPath('apps/web/out');
     if (existsSync(webOut)) {
@@ -254,6 +313,7 @@ function handler(event) {
     new CfnOutput(this, 'WebUrl', { value: `https://${distribution.distributionDomainName}` });
     new CfnOutput(this, 'AppUrl', { value: `https://${appDistribution.distributionDomainName}` });
     new CfnOutput(this, 'MediaBucketName', { value: mediaBucket.bucketName });
+    new CfnOutput(this, 'GalleryBucketName', { value: galleryBucket.bucketName });
     new CfnOutput(this, 'Region', { value: this.region });
     new CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
     new CfnOutput(this, 'UserPoolClientId', { value: userPoolClient.userPoolClientId });

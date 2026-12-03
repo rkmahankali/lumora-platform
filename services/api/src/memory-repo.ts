@@ -1,5 +1,5 @@
-import type { Booking, ContentRecord, Creator, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
-import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type Party, type Repo } from './repo';
+import type { Booking, ContentRecord, Creator, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type GalleryCounter, type GallerySettingsPatch, type Party, type Repo } from './repo';
 
 const clone = <T>(v: T): T => structuredClone(v);
 
@@ -11,6 +11,10 @@ export class MemoryRepo implements Repo {
   locations = new Map<string, Map<string, LocationPing>>();
   ratings = new Map<string, Rating[]>();
   contentVersions: ContentRecord[] = [];
+  galleries = new Map<string, Gallery>();
+  galleryItems = new Map<string, Map<string, GalleryItem>>();
+  galleryFavourites = new Map<string, Map<string, GalleryVisitorFavourites>>();
+  galleryStorage = new Map<string, number>();
 
   constructor(seed: Creator[] = []) {
     seed.forEach((c) => this.creators.set(c.id, clone(c)));
@@ -122,5 +126,71 @@ export class MemoryRepo implements Repo {
   async getContentVersion(version: number) {
     const v = this.contentVersions.find((r) => r.version === version);
     return v ? clone(v) : null;
+  }
+
+  // ── client galleries ──
+  async createGallery(g: Gallery) {
+    if (this.galleries.has(g.id)) throw new ConflictError('Gallery exists');
+    this.galleries.set(g.id, clone(g));
+  }
+  async getGallery(id: string) {
+    const g = this.galleries.get(id);
+    return g ? clone(g) : null;
+  }
+  async getGalleryByToken(token: string) {
+    const g = [...this.galleries.values()].find((x) => x.token === token);
+    return g ? clone(g) : null;
+  }
+  async updateGallery(id: string, patch: GallerySettingsPatch) {
+    const g = this.galleries.get(id);
+    if (g) Object.assign(g, clone(patch));
+  }
+  async listGalleriesForCreator(creatorId: string) {
+    return [...this.galleries.values()].filter((g) => g.creatorId === creatorId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(clone);
+  }
+  async listGalleriesForBooking(bookingId: string) {
+    return [...this.galleries.values()].filter((g) => g.bookingId === bookingId).map(clone);
+  }
+  async deleteGallery(g: Gallery) {
+    this.galleries.delete(g.id);
+    this.galleryItems.delete(g.id);
+    this.galleryFavourites.delete(g.id);
+  }
+  async addGalleryCounters(id: string, values: Partial<Record<GalleryCounter, number>>) {
+    const g = this.galleries.get(id);
+    if (g) for (const [k, v] of Object.entries(values)) g[k as GalleryCounter] += v ?? 0;
+  }
+  async putGalleryItem(item: GalleryItem) {
+    if (!this.galleryItems.has(item.galleryId)) this.galleryItems.set(item.galleryId, new Map());
+    this.galleryItems.get(item.galleryId)!.set(item.id, clone(item));
+  }
+  async getGalleryItem(galleryId: string, itemId: string) {
+    const it = this.galleryItems.get(galleryId)?.get(itemId);
+    return it ? clone(it) : null;
+  }
+  async listGalleryItems(galleryId: string) {
+    return [...(this.galleryItems.get(galleryId)?.values() ?? [])].sort((a, b) => a.id.localeCompare(b.id)).map(clone);
+  }
+  async deleteGalleryItem(galleryId: string, itemId: string) {
+    this.galleryItems.get(galleryId)?.delete(itemId);
+  }
+  async putGalleryFavourites(galleryId: string, f: GalleryVisitorFavourites) {
+    if (!this.galleryFavourites.has(galleryId)) this.galleryFavourites.set(galleryId, new Map());
+    this.galleryFavourites.get(galleryId)!.set(f.visitorId, clone(f));
+  }
+  async getGalleryFavourites(galleryId: string, visitorId: string) {
+    const f = this.galleryFavourites.get(galleryId)?.get(visitorId);
+    return f ? clone(f) : null;
+  }
+  async listGalleryFavourites(galleryId: string) {
+    return [...(this.galleryFavourites.get(galleryId)?.values() ?? [])].map(clone);
+  }
+  async getGalleryStorage(creatorId: string) {
+    return this.galleryStorage.get(creatorId) ?? 0;
+  }
+  async reserveGalleryStorage(creatorId: string, bytes: number, quota: number) {
+    const used = this.galleryStorage.get(creatorId) ?? 0;
+    if (bytes > 0 && used + bytes > quota) throw new ConflictError('Not enough gallery storage left');
+    this.galleryStorage.set(creatorId, Math.max(0, used + bytes));
   }
 }

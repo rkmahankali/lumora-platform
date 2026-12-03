@@ -17,7 +17,7 @@ const BENEFITS: { icon: IconName; title: string; body: string; status: Status }[
   { icon: 'star', title: 'Ratings both ways', body: 'You rate every client too, so you know who you are working with before you say yes.', status: 'live' },
   { icon: 'arrow', title: 'Refer and earn', body: 'Share your personal code with photographers you rate and see who joined with it. Bonuses are paid once in-app payouts launch.', status: 'live' },
   { icon: 'edit', title: 'AI editing studio', body: 'Cull, colour-match and retouch whole shoots in minutes with AI tools included in membership.', status: 'soon' },
-  { icon: 'phone', title: 'Storage and client galleries', body: 'Upload straight from the shoot, then deliver a private gallery your client opens with one link.', status: 'soon' },
+  { icon: 'phone', title: '50 GB of client galleries', body: 'Upload photos and videos, then send one live link: favourites, downloads, sets, access codes and expiry dates included.', status: 'live' },
   { icon: 'camera', title: 'Rent gear from partners', body: 'Bodies, lenses, drones and lighting by the day at partner prices, delivered to the shoot.', status: 'soon' },
   { icon: 'shield', title: 'Masterclasses and training', body: 'Live sessions from working pros on lighting, drone licensing, editing and running your business.', status: 'soon' },
   { icon: 'sparkle', title: 'Competitions and awards', body: 'Monthly themes, judged showcases and featured spots on Lumora for the winners.', status: 'soon' },

@@ -28,6 +28,7 @@ export function Header() {
           ))}
         </nav>
         {ready && devMode && <span className="badge plain">local dev</span>}
+        {me.data?.creator && <Link className={`nav-plain${path.startsWith('/galleries') ? ' active' : ''}`} href="/galleries/">Galleries</Link>}
         {me.data?.isAdmin && <Link className="nav-plain" href="/admin/">Admin</Link>}
         {session ? (
           <Link className="nav-pill" href="/account/">{session.name.split(' ')[0]}</Link>

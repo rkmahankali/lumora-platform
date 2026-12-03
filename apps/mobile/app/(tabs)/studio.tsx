@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CREW_ROLES, computeFee, formatPence, FREE_BOOKINGS, isFinal, OCCASIONS, STATUS_LABELS, type Booking, type Creator, type CrewRole } from '@lumora/shared';
+import { CREW_ROLES, computeFee, formatBytes, formatPence, FREE_BOOKINGS, isFinal, OCCASIONS, STATUS_LABELS, type Booking, type Creator, type CrewRole } from '@lumora/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
-import { useLoad, useRuntime } from '@/lib/runtime';
+import { Linking, Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { useLoad, useRuntime, webLink } from '@/lib/runtime';
 import { Button, Card, Chip, Field, Headline, row, SERIF, T, useTheme } from '@/lib/ui';
 
 /** What a creator earns from one booking: their own hours at their own rate. */
@@ -165,8 +165,42 @@ function Dashboard({ creator, referrals, reload }: { creator: Creator; referrals
           </View>
         </Card>
       )}
+      <GalleriesCard />
       <Button kind="ghost" title="Edit profile and verification" onPress={() => router.push('/account')} />
     </ScrollView>
+  );
+}
+
+/** Client galleries live on the website; the app shows the totals and opens the manager. */
+function GalleriesCard() {
+  const t = useTheme();
+  const galleries = useLoad((a) => a.listGalleries(), []);
+  const list = galleries.data?.galleries ?? [];
+  const storage = galleries.data?.storage;
+  const pct = storage ? Math.min(100, (storage.usedBytes / storage.quotaBytes) * 100) : 0;
+  return (
+    <View style={{ backgroundColor: '#15110D', borderRadius: 20, padding: 18, gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.gold, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="images-outline" size={22} color="#15110D" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: '#FBF8F3', fontWeight: '700', fontSize: 17 }}>Client galleries</Text>
+          <Text style={{ color: '#B9ADA0' }}>
+            {list.length ? `${list.filter((g) => g.published).length} live · ${list.reduce((s, g) => s + g.views, 0)} views · ${list.reduce((s, g) => s + g.downloads, 0)} downloads` : 'Deliver photos and videos with one live link.'}
+          </Text>
+        </View>
+      </View>
+      {storage && (
+        <View style={{ gap: 6 }}>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(251,248,243,0.12)', overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(pct, storage.usedBytes ? 1 : 0)}%`, height: '100%', backgroundColor: t.gold }} />
+          </View>
+          <Text style={{ color: '#B9ADA0', fontSize: 12 }}>{formatBytes(storage.usedBytes)} of {formatBytes(storage.quotaBytes)} used</Text>
+        </View>
+      )}
+      <Button kind="gold" title={list.length ? 'Manage galleries' : 'Create a gallery'} onPress={() => Linking.openURL(webLink('/galleries/'))} />
+    </View>
   );
 }
 

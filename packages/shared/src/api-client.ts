@@ -14,14 +14,44 @@ import type {
   VerificationInput,
 } from './domain';
 import type { ContentRecord, SiteContent } from './content';
+import type {
+  AddGalleryItemInput,
+  CreateGalleryInput,
+  Gallery,
+  GalleryItem,
+  GalleryItemView,
+  GalleryStorage,
+  GalleryVisitorFavourites,
+  PublicGallery,
+  UpdateGalleryInput,
+} from './gallery';
 
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** For a client gallery: the visitor must enter (the right) access code. */
+    public needsCode = false,
   ) {
     super(message);
   }
+}
+
+/** A gallery the client can open from their booking. */
+export interface BookingGallery {
+  id: string;
+  title: string;
+  token: string;
+  published: boolean;
+  itemCount: number;
+  accessCode?: string;
+}
+
+export interface GalleryDetail {
+  gallery: Gallery;
+  items: GalleryItemView[];
+  favourites: GalleryVisitorFavourites[];
+  storage: GalleryStorage;
 }
 
 export interface CreatorQuery {
@@ -123,18 +153,76 @@ export class LumoraApi {
     return this.req<{ rating: Rating }>('POST', `/bookings/${id}/ratings`, { targetId, score, comment });
   }
 
+  // ── Client galleries (creator side) ──
+  listGalleries() {
+    return this.req<{ galleries: Gallery[]; storage: GalleryStorage }>('GET', '/galleries');
+  }
+  createGallery(input: CreateGalleryInput) {
+    return this.req<{ gallery: Gallery }>('POST', '/galleries', input);
+  }
+  getGallery(id: string) {
+    return this.req<GalleryDetail>('GET', `/galleries/${encodeURIComponent(id)}`);
+  }
+  updateGallery(id: string, input: UpdateGalleryInput) {
+    return this.req<{ gallery: Gallery }>('PUT', `/galleries/${encodeURIComponent(id)}`, input);
+  }
+  deleteGallery(id: string) {
+    return this.req<{ ok: true }>('DELETE', `/galleries/${encodeURIComponent(id)}`);
+  }
+  startGalleryUpload(id: string, input: AddGalleryItemInput) {
+    return this.req<{ item: GalleryItem; upload: { original: string; web: string; thumb: string } }>('POST', `/galleries/${encodeURIComponent(id)}/items`, input);
+  }
+  completeGalleryUpload(id: string, itemId: string) {
+    return this.req<{ item: GalleryItemView }>('POST', `/galleries/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/complete`);
+  }
+  moveGalleryItem(id: string, itemId: string, setId: string) {
+    return this.req<{ ok: true }>('PUT', `/galleries/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`, { setId });
+  }
+  deleteGalleryItem(id: string, itemId: string) {
+    return this.req<{ ok: true }>('DELETE', `/galleries/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}`);
+  }
+  bookingGalleries(bookingId: string) {
+    return this.req<{ galleries: BookingGallery[] }>('GET', `/bookings/${encodeURIComponent(bookingId)}/galleries`);
+  }
+
+  // ── Client galleries (the share link; no sign-in) ──
+  openGallery(token: string, code?: string, visit = false) {
+    return this.pub<{ gallery: PublicGallery }>('GET', `/g/${encodeURIComponent(token)}${visit ? '?visit=1' : ''}`, code);
+  }
+  galleryDownload(token: string, itemId: string, code?: string) {
+    return this.pub<{ url: string }>('GET', `/g/${encodeURIComponent(token)}/items/${encodeURIComponent(itemId)}/download`, code);
+  }
+  galleryFavourites(token: string, email: string, code?: string) {
+    return this.pub<{ itemIds: string[] }>('GET', `/g/${encodeURIComponent(token)}/favourites?email=${encodeURIComponent(email)}`, code);
+  }
+  setGalleryFavourite(token: string, input: { name: string; email: string; itemId: string; on: boolean }, code?: string) {
+    return this.pub<{ itemIds: string[] }>('POST', `/g/${encodeURIComponent(token)}/favourites`, code, input);
+  }
+  startGalleryZip(token: string, setId?: string, code?: string) {
+    return this.pub<{ jobId: string }>('POST', `/g/${encodeURIComponent(token)}/zip`, code, setId ? { setId } : {});
+  }
+  galleryZip(token: string, jobId: string, code?: string) {
+    return this.pub<{ ready: boolean; url?: string }>('GET', `/g/${encodeURIComponent(token)}/zip/${encodeURIComponent(jobId)}`, code);
+  }
+
   private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
     const token = await this.getToken();
+    return this.send<T>(method, path, body, token ? { Authorization: `Bearer ${token}` } : {});
+  }
+
+  /** Share-link calls: no sign-in, but the gallery's access code when it has one. */
+  private pub<T>(method: string, path: string, code?: string, body?: unknown): Promise<T> {
+    return this.send<T>(method, path, body, code ? { 'x-gallery-code': code } : {});
+  }
+
+  private async send<T>(method: string, path: string, body: unknown, headers: Record<string, string>): Promise<T> {
     const res = await fetch(this.baseUrl.replace(/\/$/, '') + path, {
       method,
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) throw new ApiError(res.status, json.error ?? res.statusText);
+    const json = (await res.json().catch(() => ({}))) as { error?: string; needsCode?: boolean };
+    if (!res.ok) throw new ApiError(res.status, json.error ?? res.statusText, !!json.needsCode);
     return json as T;
   }
 }

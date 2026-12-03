@@ -1,4 +1,4 @@
-import type { Booking, ContentRecord, Creator, CrewRole, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, CrewRole, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 
 export interface CreatorFilter {
   city?: string;
@@ -45,7 +45,36 @@ export interface Repo {
   /** Newest first. */
   listContentVersions(limit: number): Promise<ContentRecord[]>;
   getContentVersion(version: number): Promise<ContentRecord | null>;
+
+  // ── client galleries ──
+  createGallery(gallery: Gallery): Promise<void>;
+  getGallery(id: string): Promise<Gallery | null>;
+  getGalleryByToken(token: string): Promise<Gallery | null>;
+  /** Changes the given settings only, leaving the counters alone. */
+  updateGallery(id: string, patch: GallerySettingsPatch): Promise<void>;
+  /** Newest first. */
+  listGalleriesForCreator(creatorId: string): Promise<Gallery[]>;
+  listGalleriesForBooking(bookingId: string): Promise<Gallery[]>;
+  /** Removes the gallery with its items, favourites and links. */
+  deleteGallery(gallery: Gallery): Promise<void>;
+  addGalleryCounters(id: string, values: Partial<Record<GalleryCounter, number>>): Promise<void>;
+  putGalleryItem(item: GalleryItem): Promise<void>;
+  getGalleryItem(galleryId: string, itemId: string): Promise<GalleryItem | null>;
+  listGalleryItems(galleryId: string): Promise<GalleryItem[]>;
+  deleteGalleryItem(galleryId: string, itemId: string): Promise<void>;
+  putGalleryFavourites(galleryId: string, favourites: GalleryVisitorFavourites): Promise<void>;
+  getGalleryFavourites(galleryId: string, visitorId: string): Promise<GalleryVisitorFavourites | null>;
+  listGalleryFavourites(galleryId: string): Promise<GalleryVisitorFavourites[]>;
+  /** Storage a creator's galleries use, in bytes. */
+  getGalleryStorage(creatorId: string): Promise<number>;
+  /** Adds `bytes` (negative to release) to a creator's storage; throws ConflictError if it would pass `quota`. */
+  reserveGalleryStorage(creatorId: string, bytes: number, quota: number): Promise<void>;
 }
+
+export type GalleryCounter = 'itemCount' | 'bytes' | 'views' | 'downloads';
+export type GallerySettingsPatch = Partial<
+  Pick<Gallery, 'title' | 'clientName' | 'clientEmail' | 'eventDate' | 'accessCode' | 'expiresAt' | 'published' | 'allowDownloads' | 'coverItemId' | 'sets' | 'updatedAt'>
+>;
 
 export type Party = { kind: 'user'; id: string } | { kind: 'creator'; id: string };
 

@@ -74,6 +74,7 @@ function BookingInner() {
         </div>
 
         <aside className="stack">
+          <BookingGalleries bookingId={booking.id} isClient={isClient} status={booking.status} />
           {member && (
             <div className="card stack">
               <h3>Your job</h3>
@@ -109,6 +110,38 @@ function BookingInner() {
         </aside>
       </div>
     </main>
+  );
+}
+
+/** Galleries the crew delivered for this booking; creators can start one from here. */
+function BookingGalleries({ bookingId, isClient, status }: { bookingId: string; isClient: boolean; status: Booking['status'] }) {
+  const { data } = useLoad((a) => a.bookingGalleries(bookingId), [bookingId]);
+  const galleries = data?.galleries ?? [];
+  if (isClient && !galleries.length) return null;
+  if (!isClient && !galleries.length && !['shooting', 'delivered'].includes(status)) return null;
+  return (
+    <div className="card stack">
+      <h3>{isClient ? 'Your photos are ready' : 'Client gallery'}</h3>
+      {galleries.map((g) => (
+        <a
+          key={g.id}
+          className="row"
+          style={{ justifyContent: 'space-between', textDecoration: 'none', color: 'inherit' }}
+          href={isClient ? `/g/${g.token}${g.accessCode ? `#code=${encodeURIComponent(g.accessCode)}` : ''}` : `/galleries/edit/?id=${g.id}`}
+          target={isClient ? '_blank' : undefined}
+          rel="noreferrer"
+        >
+          <span><strong>{g.title}</strong> <span className="faint">· {g.itemCount} items</span></span>
+          {isClient ? <span className="btn small gold">Open gallery</span> : <span className={`badge ${g.published ? 'ok' : 'plain'}`}>{g.published ? 'Live' : 'Draft'}</span>}
+        </a>
+      ))}
+      {!isClient && !galleries.length && (
+        <>
+          <p className="muted" style={{ margin: 0 }}>Deliver the photos and videos to your client with a live gallery link.</p>
+          <a className="btn small" href="/galleries/" style={{ justifySelf: 'start' }}>Create gallery</a>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -29,6 +29,8 @@ import { HTTPException } from 'hono/http-exception';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ADMIN_GROUP } from './claims';
+import { isCodeRequired, registerGalleryRoutes, registerPublicGalleryRoutes, type GalleryFiles } from './galleries';
+import { body, fail } from './http';
 import { ConflictError, type Repo } from './repo';
 
 export interface AuthUser {
@@ -47,23 +49,14 @@ export interface MediaStore {
 export interface AppDeps {
   repo: Repo;
   media?: MediaStore;
+  /** Private storage for client galleries; gallery routes answer 409 without it. */
+  galleryFiles?: GalleryFiles;
   /** Resolves the signed-in user from the request, or null when anonymous. */
   authenticate: (c: Context) => AuthUser | null;
   now?: () => Date;
 }
 
-type Env = { Variables: { user: AuthUser } };
-
-const fail = (status: 400 | 401 | 403 | 404 | 409, message: string): never => {
-  throw new HTTPException(status, { message });
-};
-
-async function body<T extends z.ZodType>(c: Context, schema: T): Promise<z.output<T>> {
-  const raw = await c.req.json().catch(() => fail(400, 'Request body must be JSON'));
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) fail(400, z.prettifyError(parsed.error));
-  return parsed.data as z.output<T>;
-}
+export type Env = { Variables: { user: AuthUser } };
 
 /** Hides the owning account id from public responses. */
 const publicCreator = ({ ownerId: _o, referredBy: _r, referralCode: _c, verification: _v, ...c }: Creator) => c;
@@ -75,13 +68,14 @@ function newReferralCode(name: string): string {
   return `${stem}-${suffix}`;
 }
 
-export function createApp({ repo, media, authenticate, now = () => new Date() }: AppDeps) {
+export function createApp({ repo, media, galleryFiles, authenticate, now = () => new Date() }: AppDeps) {
   const app = new Hono<Env>();
   const iso = () => now().toISOString();
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
     if (err instanceof ConflictError) return c.json({ error: err.message }, 409);
+    if (isCodeRequired(err)) return c.json({ error: err.message, needsCode: true }, 401);
     console.error(err);
     return c.json({ error: 'Internal error' }, 500);
   });
@@ -110,6 +104,8 @@ export function createApp({ repo, media, authenticate, now = () => new Date() }:
     const parsed = siteContentSchema.safeParse(rec.content);
     return c.json(parsed.success ? { ...rec, content: parsed.data } : rec);
   });
+
+  registerPublicGalleryRoutes(app, { repo, files: galleryFiles, now });
 
   // ── signed in ───────────────────────────────────────────────────────────
   app.use('*', async (c, next) => {
@@ -397,6 +393,8 @@ export function createApp({ repo, media, authenticate, now = () => new Date() }:
     else await repo.addUserRating(targetId, score);
     return c.json({ rating }, 201);
   });
+
+  registerGalleryRoutes(app, { repo, files: galleryFiles, now, loadMe, loadBooking });
 
   return app;
 }

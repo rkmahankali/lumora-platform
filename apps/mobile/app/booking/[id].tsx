@@ -2,9 +2,9 @@ import { CREW_ROLES, formatPence, nextCrewStatus, OCCASIONS, STATUS_LABELS } fro
 import * as Location from 'expo-location';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Linking, ScrollView, View } from 'react-native';
 import { CrewMap } from '@/components/CrewMap';
-import { useLoad, useRuntime } from '@/lib/runtime';
+import { useLoad, useRuntime, webLink } from '@/lib/runtime';
 import { Button, Card, Field, row, T, Timeline, useTheme } from '@/lib/ui';
 
 export default function BookingScreen() {
@@ -49,6 +49,8 @@ export default function BookingScreen() {
       {error && <T kind="error">{error}</T>}
 
       {live && <CrewMap locations={detail.data!.locations} names={Object.fromEntries(booking.crew.map((m) => [m.creatorId, m.name]))} />}
+
+      <BookingGalleries bookingId={booking.id} isClient={isClient} />
 
       {member && (
         <Card>
@@ -111,6 +113,32 @@ export default function BookingScreen() {
         </Card>
       )}
     </ScrollView>
+  );
+}
+
+/** The gallery the crew delivered: clients open it, creators manage it on the web. */
+function BookingGalleries({ bookingId, isClient }: { bookingId: string; isClient: boolean }) {
+  const { data } = useLoad((a) => a.bookingGalleries(bookingId), [bookingId]);
+  const galleries = data?.galleries ?? [];
+  if (!galleries.length) return null;
+  return (
+    <Card>
+      <T kind="h2">{isClient ? 'Your photos are ready' : 'Client gallery'}</T>
+      {galleries.map((g) => (
+        <View key={g.id} style={{ gap: 8 }}>
+          <T>{g.title} <T kind="faint">· {g.itemCount} items{!isClient && !g.published ? ' · draft' : ''}</T></T>
+          <Button
+            kind="gold"
+            title={isClient ? 'Open gallery' : 'Manage gallery'}
+            onPress={() =>
+              Linking.openURL(
+                webLink(isClient ? `/g/${g.token}${g.accessCode ? `#code=${encodeURIComponent(g.accessCode)}` : ''}` : `/galleries/edit/?id=${g.id}`),
+              )
+            }
+          />
+        </View>
+      ))}
+    </Card>
   );
 }
 
