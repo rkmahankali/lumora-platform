@@ -5,6 +5,7 @@ import {
   creatorRating,
   describeOffers,
   formatPence,
+  gallery,
   isFinal,
   OCCASIONS,
   STATUS_LABELS,
@@ -15,6 +16,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Coverflow, CrossfadeImage } from '@/components/Gallery3D';
 import { resolveImage, useLoad, useRuntime } from '@/lib/runtime';
 import { Avatar, Headline, SERIF, T, useTheme } from '@/lib/ui';
 
@@ -57,6 +59,7 @@ export default function Home() {
   const fromRate = (role: CrewRole) => cheapestRate(all, role);
   const firstName = session?.name.split(' ')[0];
   const next = upcoming.data;
+  const openHero = () => (next ? router.push(`/booking/${next.id}`) : router.push('/search'));
   const a = content.announcement;
 
   return (
@@ -100,24 +103,25 @@ export default function Home() {
           ))}
         </View>
 
-        {/* Viewfinder: the hero image framed like a camera, with your next booking overlaid. */}
-        <Pressable onPress={() => (next ? router.push(`/booking/${next.id}`) : router.push('/search'))} style={{ borderRadius: 22, overflow: 'hidden', aspectRatio: 4 / 3.4, backgroundColor: '#15110D' }}>
-          <Image source={{ uri: resolveImage(content.hero.image) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />
-          {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
-            <View
-              key={c}
-              style={{
-                position: 'absolute', width: 26, height: 26, borderColor: 'rgba(255,255,255,0.9)',
-                top: c[0] === 't' ? 16 : undefined, bottom: c[0] === 'b' ? 16 : undefined, left: c[1] === 'l' ? 16 : undefined, right: c[1] === 'r' ? 16 : undefined,
-                borderTopWidth: c[0] === 't' ? 2 : 0, borderBottomWidth: c[0] === 'b' ? 2 : 0, borderLeftWidth: c[1] === 'l' ? 2 : 0, borderRightWidth: c[1] === 'r' ? 2 : 0,
-              }}
-            />
-          ))}
-          <View style={{ position: 'absolute', top: 20, left: 50, right: 50, flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: '#fff', fontFamily: 'monospace', fontSize: 11 }}><Text style={{ color: t.safelight }}>●</Text> REC</Text>
-            <Text style={{ color: '#fff', fontFamily: 'monospace', fontSize: 11 }}>f/1.8 · 1/250</Text>
-          </View>
-          <View style={{ position: 'absolute', left: 14, right: 14, bottom: 14, backgroundColor: 'rgba(251,248,243,0.96)', borderRadius: 14, padding: 12, gap: 2 }}>
+        {/* Viewfinder: hero photos curved round in 3D, the front one framed like a camera, with your next booking below. */}
+        <View>
+          <Coverflow images={gallery(content.hero).map(resolveImage)} height={320} onPressFront={openHero}>
+            {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
+              <View
+                key={c}
+                style={{
+                  position: 'absolute', width: 26, height: 26, borderColor: 'rgba(255,255,255,0.9)',
+                  top: c[0] === 't' ? 16 : undefined, bottom: c[0] === 'b' ? 16 : undefined, left: c[1] === 'l' ? 16 : undefined, right: c[1] === 'r' ? 16 : undefined,
+                  borderTopWidth: c[0] === 't' ? 2 : 0, borderBottomWidth: c[0] === 'b' ? 2 : 0, borderLeftWidth: c[1] === 'l' ? 2 : 0, borderRightWidth: c[1] === 'r' ? 2 : 0,
+                }}
+              />
+            ))}
+            <View style={{ position: 'absolute', top: 20, left: 50, right: 50, flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: '#fff', fontFamily: 'monospace', fontSize: 11 }}><Text style={{ color: t.safelight }}>●</Text> REC</Text>
+              <Text style={{ color: '#fff', fontFamily: 'monospace', fontSize: 11 }}>f/1.8 · 1/250</Text>
+            </View>
+          </Coverflow>
+          <Pressable onPress={openHero} style={{ marginTop: -34, marginHorizontal: 14, zIndex: 20, backgroundColor: 'rgba(251,248,243,0.97)', borderRadius: 14, padding: 12, gap: 2, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
             {next ? (
               <>
                 <Text style={{ color: t.safelight, fontWeight: '800', fontSize: 11, letterSpacing: 1 }}>{STATUS_LABELS[next.status].toUpperCase()}</Text>
@@ -130,8 +134,8 @@ export default function Home() {
                 <Text style={{ color: '#6B625A' }} numberOfLines={2}>{content.hero.subhead}</Text>
               </>
             )}
-          </View>
-        </Pressable>
+          </Pressable>
+        </View>
 
         {(offers.firstBooking.enabled || offers.crew.enabled) && (
           <Pressable onPress={() => router.push('/search')} style={{ backgroundColor: '#15110D', borderRadius: 20, padding: 18, gap: 6 }}>
@@ -158,7 +162,7 @@ export default function Home() {
         renderItem={({ item: e, index }) => (
           <Pressable onPress={() => router.push(`/search?role=${e.role}`)} style={{ width: 180, gap: 6 }}>
             <View style={{ borderRadius: 6, overflow: 'hidden', backgroundColor: '#15110D', borderWidth: 6, borderColor: '#15110D' }}>
-              <Image source={{ uri: resolveImage(e.image) }} style={{ width: '100%', aspectRatio: 4 / 3 }} contentFit="cover" />
+              <CrossfadeImage images={gallery(e).map(resolveImage)} style={{ width: '100%', aspectRatio: 4 / 3 }} />
               <Text style={{ position: 'absolute', left: 6, bottom: 4, color: t.gold, fontFamily: 'monospace', fontSize: 10 }}>{String(index + 1).padStart(2, '0')}A</Text>
             </View>
             <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }}>{e.title}</Text>

@@ -73,6 +73,25 @@ function ImageField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** The extra photos a section rotates through after its main image. */
+function MoreImages({ value, onChange }: { value: string[] | undefined; onChange: (v: string[]) => void }) {
+  const list = value ?? [];
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <span className="faint">More photos to rotate through, up to 4. They move in a random order after the main image.</span>
+      {list.map((src, i) => (
+        <div key={i} className="stack" style={{ gap: 4 }}>
+          <ImageField label={`Photo ${i + 2}`} value={src} onChange={(v) => onChange(list.map((x, j) => (j === i ? v : x)))} />
+          <button type="button" className="chip" style={{ justifySelf: 'start' }} onClick={() => onChange(list.filter((_, j) => j !== i))}>Remove photo {i + 2}</button>
+        </div>
+      ))}
+      {list.length < 4 && (
+        <button type="button" className="btn small ghost" style={{ justifySelf: 'start' }} onClick={() => onChange([...list, ''])}>Add a photo</button>
+      )}
+    </div>
+  );
+}
+
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <details className="cms-section" open>
@@ -175,6 +194,7 @@ function Editor({ live, onPublished }: { live: ContentRecord; onPublished: (r: C
           {text(['hero', 'subhead'], 'Supporting text', { area: true, max: 240 })}
           {text(['hero', 'ctaLabel'], 'Button label', { max: 40 })}
           <ImageField label="Hero image" value={draft.hero.image} onChange={set(['hero', 'image'])} />
+          <MoreImages value={draft.hero.images} onChange={set(['hero', 'images'])} />
         </Section>
 
         <Section title="Offers" hint="Changes the price clients pay on new bookings">
@@ -222,6 +242,7 @@ function Editor({ live, onPublished }: { live: ContentRecord; onPublished: (r: C
               </div>
               {text(['explore', i, 'blurb'], 'Short description', { max: 160 })}
               <ImageField label="Image" value={e.image} onChange={set(['explore', i, 'image'])} />
+              <MoreImages value={e.images} onChange={set(['explore', i, 'images'])} />
             </div>
           ))}
           <button className="btn small ghost" style={{ justifySelf: 'start' }} disabled={draft.explore.length >= 16} onClick={() => setDraft({ ...draft, explore: [...draft.explore, { ...DEFAULT_CONTENT.explore[0]!, title: 'New card' }] })}>
@@ -259,11 +280,12 @@ function Editor({ live, onPublished }: { live: ContentRecord; onPublished: (r: C
           ))}
         </Section>
 
-        <Section title="Creators page" hint="/earn hero">
+        <Section title="Creators band" hint="Polaroid pile on the home page">
           {text(['creators', 'headline'], 'Headline', { max: 90 })}
           {text(['creators', 'subhead'], 'Supporting text', { area: true, max: 240 })}
           {text(['creators', 'ctaLabel'], 'Button label', { max: 40 })}
-          <ImageField label="Hero image" value={draft.creators.image} onChange={set(['creators', 'image'])} />
+          <ImageField label="Main photo" value={draft.creators.image} onChange={set(['creators', 'image'])} />
+          <MoreImages value={draft.creators.images} onChange={set(['creators', 'images'])} />
         </Section>
 
         <Section title="Mobile app" hint="Promo card on the app home">

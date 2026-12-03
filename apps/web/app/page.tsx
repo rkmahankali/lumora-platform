@@ -9,6 +9,7 @@ import {
   creatorRating,
   describeOffers,
   formatPence,
+  gallery,
   type Creator,
   type CrewRole,
   type Occasion,
@@ -17,7 +18,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Icon, type IconName } from '@/components/icons';
-import { Viewfinder } from '@/components/Viewfinder';
+import { ArrivingCard, HeroStack, PolaroidPile, Prism, useRandomTurns } from '@/components/Motion3D';
 import { PLAN_AHEAD_IMAGE } from '@/lib/media';
 import { useLoad, useRuntime } from '@/lib/runtime';
 
@@ -61,6 +62,8 @@ export default function Home() {
   const { data } = useLoad((api) => api.listCreators({}), []);
   const creators: Creator[] = data?.creators ?? [];
   const offers = describeOffers(content.offers);
+  const explore = content.explore.filter((e) => e.enabled);
+  const prisms = useRandomTurns(explore.length, 1300);
 
   const stats = useMemo(() => {
     if (!creators.length) return null;
@@ -123,7 +126,9 @@ export default function Home() {
             </div>
           </form>
         </div>
-        <Viewfinder image={content.hero.image} />
+        <HeroStack images={gallery(content.hero)}>
+          <ArrivingCard />
+        </HeroStack>
       </section>
 
       {/* ── Exposure meter: live numbers ─────────────────────────────────── */}
@@ -147,11 +152,10 @@ export default function Home() {
         <div className="contact-strip">
           {sprockets}
           <div className="wrap contact-grid">
-            {content.explore.filter((e) => e.enabled).map((e, i) => (
-              <Link key={`${e.occasion}-${i}`} className="frame" href={searchUrl({ occasion: e.occasion, role: e.role, city })}>
+            {explore.map((e, i) => (
+              <Link key={`${e.occasion}-${i}`} className="frame" href={searchUrl({ occasion: e.occasion, role: e.role, city })} onMouseEnter={() => prisms.bump(i)}>
                 <div className="frame-img">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={e.image} alt="" loading="lazy" />
+                  <Prism images={gallery(e)} turn={prisms.turns[i] ?? 0} />
                   <span className="frame-no">{String(i + 1).padStart(2, '0')}A</span>
                   <span className="grease" aria-hidden="true" />
                 </div>
@@ -310,10 +314,13 @@ export default function Home() {
               <Link href="/earn/" className="link-muted band-muted">See creator benefits</Link>
             </div>
           </div>
-          <div className="fee-cards">
-            <div><strong>0%</strong><span>on your first 3 bookings</span></div>
-            <div><strong>{Math.round(FEE_RATES.premium * 100)}%</strong><span>on Premium</span></div>
-            <div><strong>{Math.round(FEE_RATES.standard * 100)}%</strong><span>standard fee</span></div>
+          <div className="stack" style={{ gap: 24 }}>
+            <PolaroidPile images={gallery(content.creators)} />
+            <div className="fee-cards">
+              <div><strong>0%</strong><span>on your first 3 bookings</span></div>
+              <div><strong>{Math.round(FEE_RATES.premium * 100)}%</strong><span>on Premium</span></div>
+              <div><strong>{Math.round(FEE_RATES.standard * 100)}%</strong><span>standard fee</span></div>
+            </div>
           </div>
         </div>
       </section>

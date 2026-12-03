@@ -10,6 +10,8 @@ import { DEFAULT_OFFERS, RATE_CARDS } from './pricing';
 
 const text = (max: number) => z.string().trim().max(max);
 const image = z.string().trim().max(500).regex(/^(\/|https:\/\/)/, 'Use a site path (/images/…) or an https URL');
+/** Extra photos a section cycles through after its main image (up to five in all). */
+const moreImages = z.array(image).max(4).default([]);
 
 export const siteContentSchema = z.object({
   announcement: z.object({
@@ -24,6 +26,7 @@ export const siteContentSchema = z.object({
     subhead: text(240),
     ctaLabel: text(40).min(2),
     image,
+    images: moreImages,
   }),
   offers: z.object({
     firstBooking: z.object({ enabled: z.boolean(), rate: z.number().min(0).max(0.5), capPence: z.number().int().min(0).max(100_000) }),
@@ -38,6 +41,7 @@ export const siteContentSchema = z.object({
         title: text(60).min(2),
         blurb: text(160),
         image,
+        images: moreImages,
       }),
     )
     .max(16),
@@ -59,6 +63,7 @@ export const siteContentSchema = z.object({
     subhead: text(240),
     ctaLabel: text(40).min(2),
     image,
+    images: moreImages,
   }),
   app: z.object({
     promoTitle: text(60),
@@ -75,7 +80,23 @@ export interface ContentRecord {
   updatedBy: string;
 }
 
-const OCCASION_IMAGE = (o: string) => `/images/occasions/${o}.svg`;
+/** Stand-in photos (free Unsplash licence, see apps/web/public/images/photos/CREDITS.md) until real shoots replace them. */
+const PHOTO = (name: string) => `/images/photos/${name}.jpg`;
+const PHOTO_SETS: Partial<Record<string, string[]>> = {
+  wedding: ['wedding-1', 'wedding-2', 'wedding-3'],
+  birthday: ['birthday-1', 'birthday-2', 'birthday-3'],
+  portraits: ['portraits-1', 'portraits-2', 'portraits-3'],
+  corporate: ['corporate-1', 'corporate-2', 'corporate-3'],
+  'real-estate': ['realestate-1', 'realestate-2', 'realestate-3'],
+  food: ['food-1', 'food-2', 'food-3'],
+};
+const OCCASION_IMAGE = (o: string) => (PHOTO_SETS[o] ? PHOTO(PHOTO_SETS[o]![0]!) : `/images/occasions/${o}.svg`);
+const OCCASION_MORE = (o: string) => (PHOTO_SETS[o] ?? []).slice(1).map(PHOTO);
+
+/** Every photo a section shows: its main image first, then the extras, without repeats. */
+export function gallery(section: { image: string; images?: string[] }): string[] {
+  return [...new Set([section.image, ...(section.images ?? [])].filter(Boolean))].slice(0, 5);
+}
 
 export const DEFAULT_CONTENT: SiteContent = {
   announcement: { enabled: true, text: 'New here? Your first shoot is 15% off, applied automatically.', linkLabel: 'Find a creator', href: '/creators/' },
@@ -84,7 +105,8 @@ export const DEFAULT_CONTENT: SiteContent = {
     headline: 'Every moment deserves its light.',
     subhead: 'Real creators near you, real prices upfront. Book one or a crew of five in a minute, then watch them arrive.',
     ctaLabel: 'See who’s free',
-    image: '/images/occasions/wedding.svg',
+    image: PHOTO('hero-1'),
+    images: ['hero-2', 'hero-3', 'hero-4', 'hero-5'].map(PHOTO),
   },
   offers: DEFAULT_OFFERS,
   explore: [
@@ -96,13 +118,14 @@ export const DEFAULT_CONTENT: SiteContent = {
     { occasion: 'food', role: 'photographer', title: 'Food & restaurants', blurb: 'Menus and signature dishes that make people hungry.' },
     { occasion: 'product', role: 'photographer', title: 'Products', blurb: 'Packshots and lifestyle sets for your shop and socials.' },
     { occasion: 'music-video', role: 'videographer', title: 'Music & performance', blurb: 'Gigs, promos and behind-the-scenes reels.' },
-  ].map((e) => ({ ...e, enabled: true, image: OCCASION_IMAGE(e.occasion) })) as SiteContent['explore'],
+  ].map((e) => ({ ...e, enabled: true, image: OCCASION_IMAGE(e.occasion), images: OCCASION_MORE(e.occasion) })) as SiteContent['explore'],
   rateCards: RATE_CARDS.map((c) => ({ enabled: true, occasion: c.occasion, name: c.name, role: c.role, hours: c.hours, includes: [...c.includes], image: OCCASION_IMAGE(c.image) })),
   creators: {
     headline: 'Get booked. Get better. Get seen.',
     subhead: 'One membership for photographers, videographers and drone pilots: paid work near you, the tools to deliver it and the exposure to grow.',
     ctaLabel: 'Join in 5 minutes',
-    image: '/images/creators/hero.svg',
+    image: PHOTO('creator-1'),
+    images: ['creator-2', 'creator-3', 'creator-4'].map(PHOTO),
   },
   app: { promoTitle: 'Book a whole crew', promoBody: 'Photo, video and drone on one booking, with one chat.' },
 };
