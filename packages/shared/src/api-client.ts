@@ -13,6 +13,7 @@ import type {
   VerificationDecision,
   VerificationInput,
 } from './domain';
+import type { ContentRecord, SiteContent } from './content';
 
 export class ApiError extends Error {
   constructor(
@@ -40,6 +41,7 @@ export interface Me {
   creator: Creator | null;
   /** How many creators joined with this user's referral code. */
   referrals: number;
+  isAdmin?: boolean;
 }
 
 /** Typed client for the Lumora HTTP API, shared by the web and mobile apps. */
@@ -68,6 +70,22 @@ export class LumoraApi {
   }
   submitVerification(input: VerificationInput) {
     return this.req<{ creator: Creator }>('POST', '/me/creator/verification', input);
+  }
+
+  getContent() {
+    return this.req<ContentRecord>('GET', '/content');
+  }
+  publishContent(content: SiteContent, baseVersion: number) {
+    return this.req<ContentRecord>('PUT', '/admin/content', { content, baseVersion });
+  }
+  contentHistory() {
+    return this.req<{ versions: Omit<ContentRecord, 'content'>[] }>('GET', '/admin/content/history');
+  }
+  contentVersion(version: number) {
+    return this.req<ContentRecord>('GET', `/admin/content/history/${version}`);
+  }
+  createMediaUpload(filename: string, contentType: string) {
+    return this.req<{ url: string; fields: Record<string, string>; publicUrl: string }>('POST', '/admin/media', { filename, contentType });
   }
 
   listPendingVerifications() {

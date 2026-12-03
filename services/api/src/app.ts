@@ -5,6 +5,10 @@ import {
   creatorProfileSchema,
   crewResponseSchema,
   decideVerification,
+  defaultContentRecord,
+  mediaUploadSchema,
+  MEDIA_MAX_BYTES,
+  siteContentSchema,
   locationSchema,
   messageSchema,
   ratingSchema,
@@ -35,8 +39,14 @@ export interface AuthUser {
   groups: string[];
 }
 
+/** Issues browser upload forms for admin media (S3 presigned POST in AWS, local disk in dev). */
+export interface MediaStore {
+  createUpload(key: string, contentType: string, maxBytes: number): Promise<{ url: string; fields: Record<string, string>; publicUrl: string }>;
+}
+
 export interface AppDeps {
   repo: Repo;
+  media?: MediaStore;
   /** Resolves the signed-in user from the request, or null when anonymous. */
   authenticate: (c: Context) => AuthUser | null;
   now?: () => Date;
@@ -65,7 +75,7 @@ function newReferralCode(name: string): string {
   return `${stem}-${suffix}`;
 }
 
-export function createApp({ repo, authenticate, now = () => new Date() }: AppDeps) {
+export function createApp({ repo, media, authenticate, now = () => new Date() }: AppDeps) {
   const app = new Hono<Env>();
   const iso = () => now().toISOString();
 
@@ -90,6 +100,12 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
   app.get('/creators/:id', async (c) => {
     const creator = (await repo.getCreator(c.req.param('id'))) ?? fail(404, 'Creator not found');
     return c.json({ creator: publicCreator(creator) });
+  });
+
+  // Site and app content. Short cache so admin edits reach open pages within seconds.
+  app.get('/content', async (c) => {
+    c.header('Cache-Control', 'public, max-age=5');
+    return c.json((await repo.getContent()) ?? defaultContentRecord());
   });
 
   // ── signed in ───────────────────────────────────────────────────────────
@@ -127,7 +143,7 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
     const user = await loadMe(c.get('user'));
     const creator = user.creatorId ? await repo.getCreator(user.creatorId) : null;
     const referrals = creator ? (await repo.listCreators({})).filter((cr) => cr.referredBy === creator.id).length : 0;
-    return c.json({ user, creator, referrals });
+    return c.json({ user, creator, referrals, isAdmin: c.get('user').groups.includes(ADMIN_GROUP) });
   });
 
   app.put('/me', async (c) => {
@@ -215,6 +231,33 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
     return c.json({ creator: updated });
   });
 
+  app.put('/admin/content', async (c) => {
+    const { content, baseVersion } = await body(c, z.object({ content: siteContentSchema, baseVersion: z.number().int().min(0) }));
+    const live = (await repo.getContent())?.version ?? 0;
+    if (baseVersion !== live) fail(409, 'Content changed since you opened it. Reload and try again.');
+    const record = { content, version: live + 1, updatedAt: iso(), updatedBy: c.get('user').email };
+    await repo.saveContent(record);
+    return c.json(record);
+  });
+
+  app.get('/admin/content/history', async (c) => {
+    const versions = (await repo.listContentVersions(30)).map(({ content: _c, ...meta }) => meta);
+    return c.json({ versions });
+  });
+
+  app.get('/admin/content/history/:version', async (c) => {
+    const record = (await repo.getContentVersion(Number(c.req.param('version')))) ?? fail(404, 'Version not found');
+    return c.json(record);
+  });
+
+  app.post('/admin/media', async (c) => {
+    const { filename, contentType } = await body(c, mediaUploadSchema);
+    if (!media) fail(409, 'Media uploads are not configured');
+    const safe = filename.toLowerCase().replace(/[^a-z0-9.-]+/g, '-').replace(/^-+|-+$/g, '').slice(-60) || 'image';
+    const key = `media/${now().toISOString().slice(0, 10)}/${ulid()}-${safe}`;
+    return c.json(await media!.createUpload(key, contentType, MEDIA_MAX_BYTES));
+  });
+
   app.post('/bookings', async (c) => {
     const input = await body(c, createBookingSchema);
     const me = await loadMe(c.get('user'));
@@ -235,7 +278,9 @@ export function createApp({ repo, authenticate, now = () => new Date() }: AppDep
     });
     const ts = iso();
     const previous = await repo.listBookingsForParty({ kind: 'user', id: me.id });
+    const offers = ((await repo.getContent()) ?? defaultContentRecord()).content.offers;
     const quote = computeQuote({
+      offers,
       hourlyRatesPence: crew.map((m) => m.hourlyRatePence),
       hours: input.hours,
       // Cancelled or declined requests don't use up the first-booking offer.

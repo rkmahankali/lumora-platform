@@ -7,6 +7,7 @@ const env = {
   EXPO_PUBLIC_API_URL: stack.ApiUrl,
   EXPO_PUBLIC_REGION: stack.Region,
   EXPO_PUBLIC_USER_POOL_CLIENT_ID: stack.UserPoolClientId,
+  EXPO_PUBLIC_WEB_URL: stack.WebUrl,
 };
 writeFileSync(
   new URL('../../apps/mobile/.env', import.meta.url),
@@ -14,3 +15,4 @@ writeFileSync(
 );
 console.log('Wrote apps/mobile/.env');
 console.log(`Web app: ${stack.WebUrl}`);
+if (stack.AppUrl) console.log(`Mobile web app: ${stack.AppUrl}`);

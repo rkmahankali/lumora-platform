@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1152.0",
+    "@aws-sdk/client-s3": "^3.1184.0",
     "@aws-sdk/lib-dynamodb": "^3.1152.0",
+    "@aws-sdk/s3-presigned-post": "^3.1184.0",
     "@lumora/shared": "*",
     "hono": "^4.13.13",
     "ulid": "^3.0.2",

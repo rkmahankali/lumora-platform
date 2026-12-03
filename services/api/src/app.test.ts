@@ -1,4 +1,4 @@
-import { devToken, type Booking, type Creator } from '@lumora/shared';
+import { DEFAULT_CONTENT, devToken, type Booking, type ContentRecord, type Creator } from '@lumora/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { groupsFromClaim } from './claims';
@@ -166,6 +166,41 @@ describe('verification review', () => {
     expect(groupsFromClaim('admins')).toEqual(['admins']);
     expect(groupsFromClaim(['admins'])).toEqual(['admins']);
     expect(groupsFromClaim(undefined)).toEqual([]);
+  });
+});
+
+describe('site content', () => {
+  it('serves defaults publicly, and only admins can publish', async () => {
+    const first = await call<ContentRecord>('GET', '/content');
+    expect(first.status).toBe(200);
+    expect(first.json.version).toBe(0);
+    expect(first.json.content.hero.headline).toBe(DEFAULT_CONTENT.hero.headline);
+
+    const edited = { ...DEFAULT_CONTENT, hero: { ...DEFAULT_CONTENT.hero, headline: 'Light for every moment' } };
+    expect((await call('PUT', '/admin/content', CLIENT, { content: edited, baseVersion: 0 })).status).toBe(403);
+    const published = await call<ContentRecord>('PUT', '/admin/content', ADMIN, { content: edited, baseVersion: 0 });
+    expect(published.json).toMatchObject({ version: 1, updatedBy: 'admin@example.com' });
+    expect((await call<ContentRecord>('GET', '/content')).json.content.hero.headline).toBe('Light for every moment');
+
+    // A stale editor can't overwrite a newer version.
+    expect((await call('PUT', '/admin/content', ADMIN, { content: DEFAULT_CONTENT, baseVersion: 0 })).status).toBe(409);
+    const history = await call('GET', '/admin/content/history', ADMIN);
+    expect(history.json.versions.map((v: { version: number }) => v.version)).toEqual([1]);
+  });
+
+  it('rejects invalid content and unsafe image types', async () => {
+    const bad = { ...DEFAULT_CONTENT, hero: { ...DEFAULT_CONTENT.hero, image: 'javascript:alert(1)' } };
+    expect((await call('PUT', '/admin/content', ADMIN, { content: bad, baseVersion: 0 })).status).toBe(400);
+    expect((await call('POST', '/admin/media', ADMIN, { filename: 'x.svg', contentType: 'image/svg+xml' })).status).toBe(400);
+  });
+
+  it('prices bookings with the published offers', async () => {
+    const creator = await becomeCreator(CREATOR);
+    const content = { ...DEFAULT_CONTENT, offers: { ...DEFAULT_CONTENT.offers, firstBooking: { enabled: true, rate: 0.2, capPence: 50_000 } } };
+    await call('PUT', '/admin/content', ADMIN, { content, baseVersion: 0 });
+    const res = await call<{ booking: Booking }>('POST', '/bookings', CLIENT, bookingInput(creator.id));
+    expect(res.json.booking.discounts).toEqual([{ code: 'FIRST20', label: '20% off your first booking', amountPence: 12_000 }]);
+    expect(res.json.booking.totalPence).toBe(48_000);
   });
 });
 

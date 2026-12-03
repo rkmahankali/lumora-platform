@@ -4,10 +4,28 @@ import type { CrewRole, Occasion } from './domain';
  * Client-facing offers. Applied automatically by the API when a booking is created, and
  * shown on the home page rate cards, so what is advertised is what is charged.
  */
-export const OFFERS = {
-  firstBooking: { code: 'FIRST15', label: '15% off your first booking', rate: 0.15, capPence: 7500 },
-  crew: { code: 'CREW10', label: '10% off crews of 3 or more', rate: 0.1, minCrew: 3 },
-} as const;
+export interface OfferSettings {
+  firstBooking: { enabled: boolean; rate: number; capPence: number };
+  crew: { enabled: boolean; rate: number; minCrew: number };
+}
+
+/** Defaults; the live values are edited by admins in site content (see content.ts). */
+export const DEFAULT_OFFERS: OfferSettings = {
+  firstBooking: { enabled: true, rate: 0.15, capPence: 7500 },
+  crew: { enabled: true, rate: 0.1, minCrew: 3 },
+};
+
+/** Codes and labels follow the configured percentages, so copy never drifts from pricing. */
+export function describeOffers(o: OfferSettings = DEFAULT_OFFERS) {
+  const fb = Math.round(o.firstBooking.rate * 100);
+  const cr = Math.round(o.crew.rate * 100);
+  return {
+    firstBooking: { ...o.firstBooking, code: `FIRST${fb}`, label: `${fb}% off your first booking` },
+    crew: { ...o.crew, code: `CREW${cr}`, label: `${cr}% off crews of ${o.crew.minCrew} or more` },
+  };
+}
+
+export const OFFERS = describeOffers(DEFAULT_OFFERS);
 
 export interface Discount {
   code: string;
@@ -21,16 +39,17 @@ export interface Quote {
   totalPence: number;
 }
 
-export function computeQuote(input: { hourlyRatesPence: number[]; hours: number; isFirstBooking: boolean }): Quote {
+export function computeQuote(input: { hourlyRatesPence: number[]; hours: number; isFirstBooking: boolean; offers?: OfferSettings }): Quote {
+  const offers = describeOffers(input.offers ?? DEFAULT_OFFERS);
   const subtotalPence = input.hourlyRatesPence.reduce((s, r) => s + r * input.hours, 0);
   const discounts: Discount[] = [];
-  if (input.hourlyRatesPence.length >= OFFERS.crew.minCrew) {
-    discounts.push({ code: OFFERS.crew.code, label: OFFERS.crew.label, amountPence: Math.round(subtotalPence * OFFERS.crew.rate) });
+  if (offers.crew.enabled && input.hourlyRatesPence.length >= offers.crew.minCrew) {
+    discounts.push({ code: offers.crew.code, label: offers.crew.label, amountPence: Math.round(subtotalPence * offers.crew.rate) });
   }
-  if (input.isFirstBooking) {
+  if (offers.firstBooking.enabled && input.isFirstBooking) {
     const afterCrew = subtotalPence - discounts.reduce((s, d) => s + d.amountPence, 0);
-    const amountPence = Math.min(Math.round(afterCrew * OFFERS.firstBooking.rate), OFFERS.firstBooking.capPence);
-    discounts.push({ code: OFFERS.firstBooking.code, label: OFFERS.firstBooking.label, amountPence });
+    const amountPence = Math.min(Math.round(afterCrew * offers.firstBooking.rate), offers.firstBooking.capPence);
+    discounts.push({ code: offers.firstBooking.code, label: offers.firstBooking.label, amountPence });
   }
   return { subtotalPence, discounts, totalPence: subtotalPence - discounts.reduce((s, d) => s + d.amountPence, 0) };
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthClient, LumoraApi, type CrewRole, type KeyValueStorage, type Session } from '@lumora/shared';
+import { AuthClient, defaultContentRecord, LumoraApi, type ContentRecord, type CrewRole, type KeyValueStorage, type Session, type SiteContent } from '@lumora/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export interface WebConfig {
@@ -38,7 +38,14 @@ interface Runtime {
   devMode: boolean;
   crew: CrewPick[];
   setCrew: (crew: CrewPick[]) => void;
+  /** Live site content: defaults at build time, then whatever admins last published. */
+  content: SiteContent;
+  contentVersion: number;
+  refreshContent: () => void;
 }
+
+/** How often open pages check for newly published content. */
+const CONTENT_POLL_MS = 20_000;
 
 const RuntimeContext = createContext<Runtime | null>(null);
 
@@ -46,6 +53,9 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<WebConfig | null>(null);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [crew, setCrewState] = useState<CrewPick[]>([]);
+  const [contentRecord, setContentRecord] = useState<ContentRecord>(defaultContentRecord);
+  const [contentTick, setContentTick] = useState(0);
+  const refreshContent = useCallback(() => setContentTick((n) => n + 1), []);
 
   useEffect(() => {
     fetch('/config.json')
@@ -75,6 +85,24 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
     return value.auth.onChange(setSession);
   }, [value]);
 
+  // Fetch published content, then keep it fresh while the page is open.
+  useEffect(() => {
+    if (!value.ready) return;
+    value.api.getContent().then(
+      (r) => setContentRecord((cur) => (r.version !== cur.version ? r : cur)),
+      () => undefined,
+    );
+  }, [value, contentTick]);
+  useEffect(() => {
+    const t = setInterval(refreshContent, CONTENT_POLL_MS);
+    const onVisible = () => document.visibilityState === 'visible' && refreshContent();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refreshContent]);
+
   const setCrew = useCallback((next: CrewPick[]) => {
     setCrewState(next);
     try {
@@ -86,7 +114,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
 
   // Children render before config loads (and during static export) so pages ship real HTML;
   // data loading waits for `ready`.
-  return <RuntimeContext.Provider value={{ ...value, session: session ?? null, sessionReady: session !== undefined, crew, setCrew }}>{children}</RuntimeContext.Provider>;
+  return <RuntimeContext.Provider value={{ ...value, session: session ?? null, sessionReady: session !== undefined, crew, setCrew, content: contentRecord.content, contentVersion: contentRecord.version, refreshContent }}>{children}</RuntimeContext.Provider>;
 }
 
 export function useRuntime(): Runtime {

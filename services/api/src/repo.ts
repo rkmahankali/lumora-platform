@@ -1,4 +1,4 @@
-import type { Booking, Creator, CrewRole, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, CrewRole, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 
 export interface CreatorFilter {
   city?: string;
@@ -37,6 +37,14 @@ export interface Repo {
   /** Throws ConflictError if this rater already rated this target on this booking. */
   putRating(rating: Rating): Promise<void>;
   listRatings(bookingId: string): Promise<Rating[]>;
+
+  /** The published site content, or null before anything has been published. */
+  getContent(): Promise<ContentRecord | null>;
+  /** Publishes `record` if the live version is `record.version - 1`; throws ConflictError otherwise. Keeps it in history. */
+  saveContent(record: ContentRecord): Promise<void>;
+  /** Newest first. */
+  listContentVersions(limit: number): Promise<ContentRecord[]>;
+  getContentVersion(version: number): Promise<ContentRecord | null>;
 }
 
 export type Party = { kind: 'user'; id: string } | { kind: 'creator'; id: string };

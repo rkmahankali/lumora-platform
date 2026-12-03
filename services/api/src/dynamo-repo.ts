@@ -10,7 +10,7 @@ import {
   type BatchGetCommandOutput,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Booking, Creator, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type Party, type Repo } from './repo';
 
 /*
@@ -22,6 +22,8 @@ import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type Party
  *   BOOKING#<id>  LOC#<creatorId>              latest creator location
  *   BOOKING#<id>  RATING#<raterId>#<targetId>  rating
  *   PARTY#<kind>#<id>  BOOKING#<createdAt>#<bookingId>   index of bookings per client / creator
+ *   CONTENT       LIVE                         published site content
+ *   CONTENT       V#<000000version>            content history
  */
 
 const KEY_ATTRS = ['pk', 'sk', 'gsi1pk', 'gsi1sk'] as const;
@@ -223,5 +225,47 @@ export class DynamoRepo implements Repo {
   }
   async listRatings(bookingId: string) {
     return (await this.queryPrefix(`BOOKING#${bookingId}`, 'RATING#')).map((it) => strip<Rating>(it)!);
+  }
+
+  // ── site content ───────────────────────────────────────────────────────
+  getContent() {
+    return this.get<ContentRecord>('CONTENT', 'LIVE');
+  }
+  async saveContent(r: ContentRecord) {
+    try {
+      await this.db.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.table,
+                Item: { pk: 'CONTENT', sk: 'LIVE', ...r },
+                ConditionExpression: r.version === 1 ? 'attribute_not_exists(pk)' : 'version = :prev',
+                ExpressionAttributeValues: r.version === 1 ? undefined : { ':prev': r.version - 1 },
+              },
+            },
+            { Put: { TableName: this.table, Item: { pk: 'CONTENT', sk: `V#${String(r.version).padStart(6, '0')}`, ...r } } },
+          ],
+        }),
+      );
+    } catch (e) {
+      if (isConditionFailure(e)) throw new ConflictError('Content changed since you opened it. Reload and try again.');
+      throw e;
+    }
+  }
+  async listContentVersions(limit: number) {
+    const res = await this.db.send(
+      new QueryCommand({
+        TableName: this.table,
+        KeyConditionExpression: 'pk = :pk AND begins_with(sk, :sk)',
+        ExpressionAttributeValues: { ':pk': 'CONTENT', ':sk': 'V#' },
+        ScanIndexForward: false,
+        Limit: limit,
+      }),
+    );
+    return (res.Items ?? []).map((it) => strip<ContentRecord>(it)!);
+  }
+  getContentVersion(version: number) {
+    return this.get<ContentRecord>('CONTENT', `V#${String(version).padStart(6, '0')}`);
   }
 }

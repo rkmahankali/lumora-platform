@@ -114,7 +114,7 @@ export class LumoraStack extends Stack {
     const authorizer = new authorizers.HttpUserPoolAuthorizer('CognitoAuthorizer', userPool, {
       userPoolClients: [userPoolClient],
     });
-    for (const path of ['/health', '/creators', '/creators/{id}']) {
+    for (const path of ['/health', '/creators', '/creators/{id}', '/content']) {
       httpApi.addRoutes({ path, methods: [apigw.HttpMethod.GET], integration });
     }
     httpApi.addRoutes({
@@ -164,6 +164,16 @@ function handler(event) {
   return req;
 }`),
     });
+    // Admin-uploaded images, served from the web domain under /media/*.
+    const mediaBucket = new s3.Bucket(this, 'MediaBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      removalPolicy,
+      autoDeleteObjects: !isProd,
+      // Browsers upload directly with presigned POST forms issued by the API.
+      cors: [{ allowedMethods: [s3.HttpMethods.POST], allowedOrigins: ['*'], allowedHeaders: ['*'], maxAge: 3600 }],
+    });
     const distribution = new cloudfront.Distribution(this, 'WebCdn', {
       defaultRootObject: 'index.html',
       defaultBehavior: {
@@ -172,9 +182,20 @@ function handler(event) {
         responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
         functionAssociations: [{ function: indexRewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
       },
+      additionalBehaviors: {
+        '/media/*': {
+          origin: origins.S3BucketOrigin.withOriginAccessControl(mediaBucket),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.CORS_ALLOW_ALL_ORIGINS_WITH_PREFLIGHT_AND_SECURITY_HEADERS,
+        },
+      },
       errorResponses: [{ httpStatus: 403, responseHttpStatus: 404, responsePagePath: '/404.html', ttl: Duration.minutes(1) }],
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
     });
+
+    mediaBucket.grantPut(apiFn);
+    apiFn.addEnvironment('MEDIA_BUCKET', mediaBucket.bucketName);
+    apiFn.addEnvironment('MEDIA_BASE_URL', `https://${distribution.distributionDomainName}`);
 
     const webOut = repoPath('apps/web/out');
     if (existsSync(webOut)) {
@@ -197,9 +218,42 @@ function handler(event) {
       Annotations.of(this).addWarning('apps/web/out not found; run `npm run build:web` before deploying the web app.');
     }
 
+    // ── Mobile app for the web (Expo web export), for testing on any phone ──
+    const appBucket = new s3.Bucket(this, 'AppBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      removalPolicy,
+      autoDeleteObjects: !isProd,
+    });
+    const appDistribution = new cloudfront.Distribution(this, 'AppCdn', {
+      defaultRootObject: 'index.html',
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(appBucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+      },
+      // Single-page app: unknown paths load index.html and the router takes over.
+      errorResponses: [403, 404].map((httpStatus) => ({ httpStatus, responseHttpStatus: 200, responsePagePath: '/index.html', ttl: Duration.seconds(10) })),
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
+    });
+    const appOut = repoPath('apps/mobile/dist');
+    if (existsSync(appOut)) {
+      new s3deploy.BucketDeployment(this, 'AppDeploy', {
+        destinationBucket: appBucket,
+        distribution: appDistribution,
+        sources: [s3deploy.Source.asset(appOut)],
+        memoryLimit: 512,
+      });
+    } else {
+      Annotations.of(this).addWarning('apps/mobile/dist not found; run `npm run build:app-web` to deploy the mobile web app.');
+    }
+
     // ── Outputs ─────────────────────────────────────────────────────────────
     new CfnOutput(this, 'ApiUrl', { value: httpApi.apiEndpoint });
     new CfnOutput(this, 'WebUrl', { value: `https://${distribution.distributionDomainName}` });
+    new CfnOutput(this, 'AppUrl', { value: `https://${appDistribution.distributionDomainName}` });
+    new CfnOutput(this, 'MediaBucketName', { value: mediaBucket.bucketName });
     new CfnOutput(this, 'Region', { value: this.region });
     new CfnOutput(this, 'UserPoolId', { value: userPool.userPoolId });
     new CfnOutput(this, 'UserPoolClientId', { value: userPoolClient.userPoolClientId });

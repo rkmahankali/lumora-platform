@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useRuntime } from '@/lib/runtime';
+import { useLoad, useRuntime } from '@/lib/runtime';
 
 const LINKS = [
   ['/creators/', 'Book'],
@@ -13,6 +13,7 @@ const LINKS = [
 export function Header() {
   const { session, devMode, ready } = useRuntime();
   const path = usePathname();
+  const me = useLoad((a) => (session ? a.me() : Promise.resolve(null)), [session?.userId]);
   return (
     <header className="header">
       <div className="wrap">
@@ -27,6 +28,7 @@ export function Header() {
           ))}
         </nav>
         {ready && devMode && <span className="badge plain">local dev</span>}
+        {me.data?.isAdmin && <Link className="nav-plain" href="/admin/">Admin</Link>}
         {session ? (
           <Link className="nav-pill" href="/account/">{session.name.split(' ')[0]}</Link>
         ) : (

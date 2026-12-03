@@ -1,4 +1,4 @@
-import type { Booking, Creator, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type Party, type Repo } from './repo';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -10,6 +10,7 @@ export class MemoryRepo implements Repo {
   messages = new Map<string, Message[]>();
   locations = new Map<string, Map<string, LocationPing>>();
   ratings = new Map<string, Rating[]>();
+  contentVersions: ContentRecord[] = [];
 
   constructor(seed: Creator[] = []) {
     seed.forEach((c) => this.creators.set(c.id, clone(c)));
@@ -104,5 +105,22 @@ export class MemoryRepo implements Repo {
   }
   async listRatings(bookingId: string) {
     return clone(this.ratings.get(bookingId) ?? []);
+  }
+
+  async getContent() {
+    const live = this.contentVersions.at(-1);
+    return live ? clone(live) : null;
+  }
+  async saveContent(record: ContentRecord) {
+    const current = this.contentVersions.at(-1)?.version ?? 0;
+    if (record.version !== current + 1) throw new ConflictError('Content changed since you opened it. Reload and try again.');
+    this.contentVersions.push(clone(record));
+  }
+  async listContentVersions(limit: number) {
+    return this.contentVersions.slice(-limit).reverse().map(clone);
+  }
+  async getContentVersion(version: number) {
+    const v = this.contentVersions.find((r) => r.version === version);
+    return v ? clone(v) : null;
   }
 }
