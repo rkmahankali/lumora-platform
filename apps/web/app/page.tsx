@@ -20,6 +20,7 @@ import { useMemo, useState } from 'react';
 import { Icon, type IconName } from '@/components/icons';
 import { DroneMonitor } from '@/components/DroneMonitor';
 import { ArrivingCard, HeroStack, PolaroidPile, Prism, useRandomTurns } from '@/components/Motion3D';
+import { ServiceRing } from '@/components/ServiceRing';
 import { PLAN_AHEAD_IMAGE } from '@/lib/media';
 import { useLoad, useRuntime } from '@/lib/runtime';
 
@@ -191,6 +192,22 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      {/* ── Lumora Partners: the rest of the event ───────────────────────── */}
+      <section className="section svc-band">
+        <div className="wrap svc-band-grid">
+          <div>
+            <span className="eyebrow">Lumora Partners</span>
+            <h2 className="serif-title">Plan the <em>whole</em> event.</h2>
+            <p className="muted">Makeup, stages, catering, DJs, hosts, venues, transport and security from vetted local partners. Tick what you need when you book, and get up to three quotes for each.</p>
+            <div className="row">
+              <Link className="btn" href="/services/">Explore services</Link>
+              <Link className="btn ghost" href="/services/#quote">Get quotes</Link>
+            </div>
+          </div>
+          <ServiceRing />
+        </div>
+      </section>
 
       {/* ── Rate cards as price tickets ───────────────────────────────────── */}
       <section className="wrap section">

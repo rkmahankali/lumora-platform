@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { CrewMap } from '@/components/CrewMap';
+import { EventChecklist } from '@/components/EventServices';
 import { useLoad, useRuntime, webLink } from '@/lib/runtime';
 import { Button, Card, Field, row, T, Timeline, useTheme } from '@/lib/ui';
 
@@ -51,6 +52,7 @@ export default function BookingScreen() {
       {live && <CrewMap locations={detail.data!.locations} names={Object.fromEntries(booking.crew.map((m) => [m.creatorId, m.name]))} />}
 
       <BookingGalleries bookingId={booking.id} isClient={isClient} />
+      {isClient && !['declined', 'cancelled'].includes(booking.status) && <EventChecklist booking={booking} />}
 
       {member && (
         <Card>

@@ -1,9 +1,10 @@
 'use client';
 
-import { computeQuote, CREW_ROLES, formatPence, OCCASIONS, OFFERS, type CrewRole, type Occasion } from '@lumora/shared';
+import { computeQuote, CREW_ROLES, formatPence, OCCASION_SERVICES, OCCASIONS, OFFERS, type CrewRole, type Occasion, type ServiceCategory } from '@lumora/shared';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
+import { QuoteConsent, ServicePicker } from '@/components/EventServices';
 import { BackLink, ErrorText, RequireAuth } from '@/components/ui';
 import { useLoad, useRuntime } from '@/lib/runtime';
 
@@ -19,6 +20,11 @@ function BookInner() {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Optional: quotes from Lumora Partners for the rest of the event.
+  const [services, setServices] = useState<ServiceCategory[]>([]);
+  const [phone, setPhone] = useState('');
+  const [consent, setConsent] = useState(false);
+  const wantsQuotes = services.length > 0;
 
   const history = useLoad((a) => a.listBookings(), []);
   const isFirstBooking = !history.data?.bookings.some((b) => !['cancelled', 'declined'].includes(b.status));
@@ -34,6 +40,10 @@ function BookInner() {
         crew: crew.map(({ creatorId, role }) => ({ creatorId, role })),
       });
       setCrew([]);
+      if (wantsQuotes) {
+        // The booking is made either way; a failed quote request can be retried from the booking page.
+        await api.requestQuotes({ bookingId: booking.id, categories: services, phone, consent: true }).catch(() => undefined);
+      }
       router.push(`/booking/?id=${booking.id}`);
     } catch (e) {
       setError((e as Error).message);
@@ -69,9 +79,20 @@ function BookInner() {
           </div>
           <label>Address<input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Venue or street address" /></label>
           <label>Shot list &amp; notes<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Must-have shots, timings, dress code…" /></label>
+          {OCCASION_SERVICES[occasion].length > 0 && (
+            <div className="svc-step stack">
+              <div>
+                <h3 style={{ margin: 0 }}>Complete your event <span className="badge plain">Optional</span></h3>
+                <p className="muted" style={{ margin: '4px 0 0' }}>Tick anything else you need and we’ll ask up to 3 vetted Lumora Partners for quotes. Nothing is booked or charged.</p>
+              </div>
+              <ServicePicker occasion={occasion} selected={services} onChange={setServices} />
+              {wantsQuotes && <QuoteConsent phone={phone} onPhone={setPhone} consent={consent} onConsent={setConsent} />}
+            </div>
+          )}
           <ErrorText error={error} />
-          <button className="btn" onClick={submit} disabled={busy || !date || address.length < 3}>
-            {busy ? 'Sending request…' : `Request booking · ${formatPence(total)}`}
+          {wantsQuotes && !consent && <p className="faint" style={{ margin: 0 }}>Tick the box above to send quote requests, or untick the services.</p>}
+          <button className="btn" onClick={submit} disabled={busy || !date || address.length < 3 || (wantsQuotes && !consent)}>
+            {busy ? 'Sending request…' : `Request booking · ${formatPence(total)}${wantsQuotes ? ` + ${services.length} quote${services.length > 1 ? 's' : ''}` : ''}`}
           </button>
           <p className="faint">Creators with instant confirm are booked straight away; others confirm from their app.</p>
         </div>

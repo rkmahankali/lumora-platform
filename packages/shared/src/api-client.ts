@@ -25,6 +25,7 @@ import type {
   PublicGallery,
   UpdateGalleryInput,
 } from './gallery';
+import type { Partner, PartnerInput, PublicPartner, QuoteRequest, QuoteRequestInput, ServiceCategory } from './services';
 
 export class ApiError extends Error {
   constructor(
@@ -45,6 +46,11 @@ export interface BookingGallery {
   published: boolean;
   itemCount: number;
   accessCode?: string;
+}
+
+/** A quote request as the customer sees it: the partner names it went to, not their contacts. */
+export interface CustomerQuote extends Omit<QuoteRequest, 'matches' | 'adminNote'> {
+  matches: { category: ServiceCategory; partners: string[] }[];
 }
 
 export interface GalleryDetail {
@@ -151,6 +157,32 @@ export class LumoraApi {
   }
   rate(id: string, targetId: string, score: number, comment = '') {
     return this.req<{ rating: Rating }>('POST', `/bookings/${id}/ratings`, { targetId, score, comment });
+  }
+
+  // ── Event services from Lumora Partners ──
+  listPartners() {
+    return this.req<{ partners: PublicPartner[] }>('GET', '/partners');
+  }
+  requestQuotes(input: QuoteRequestInput) {
+    return this.req<{ quote: CustomerQuote }>('POST', '/quotes', input);
+  }
+  bookingQuotes(bookingId: string) {
+    return this.req<{ quotes: CustomerQuote[] }>('GET', `/bookings/${encodeURIComponent(bookingId)}/quotes`);
+  }
+  adminPartners() {
+    return this.req<{ partners: Partner[] }>('GET', '/admin/partners');
+  }
+  savePartner(input: PartnerInput, id?: string) {
+    return this.req<{ partner: Partner }>(id ? 'PUT' : 'POST', id ? `/admin/partners/${encodeURIComponent(id)}` : '/admin/partners', input);
+  }
+  deletePartner(id: string) {
+    return this.req<{ ok: true }>('DELETE', `/admin/partners/${encodeURIComponent(id)}`);
+  }
+  adminQuotes() {
+    return this.req<{ quotes: QuoteRequest[]; partners: Partner[] }>('GET', '/admin/quotes');
+  }
+  updateQuote(id: string, input: { status?: QuoteRequest['status']; adminNote?: string }) {
+    return this.req<{ quote: QuoteRequest }>('PUT', `/admin/quotes/${encodeURIComponent(id)}`, input);
   }
 
   // ── Client galleries (creator side) ──

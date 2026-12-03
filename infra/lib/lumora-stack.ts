@@ -115,7 +115,7 @@ export class LumoraStack extends Stack {
     const authorizer = new authorizers.HttpUserPoolAuthorizer('CognitoAuthorizer', userPool, {
       userPoolClients: [userPoolClient],
     });
-    for (const path of ['/health', '/creators', '/creators/{id}', '/content']) {
+    for (const path of ['/health', '/creators', '/creators/{id}', '/content', '/partners']) {
       httpApi.addRoutes({ path, methods: [apigw.HttpMethod.GET], integration });
     }
     // Client gallery share links are public; the API checks the link's token and access code.

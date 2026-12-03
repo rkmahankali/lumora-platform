@@ -1,4 +1,4 @@
-import type { Booking, ContentRecord, Creator, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, Partner, QuoteRequest, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type GalleryCounter, type GallerySettingsPatch, type Party, type Repo } from './repo';
 
 const clone = <T>(v: T): T => structuredClone(v);
@@ -15,6 +15,8 @@ export class MemoryRepo implements Repo {
   galleryItems = new Map<string, Map<string, GalleryItem>>();
   galleryFavourites = new Map<string, Map<string, GalleryVisitorFavourites>>();
   galleryStorage = new Map<string, number>();
+  partners = new Map<string, Partner>();
+  quotes = new Map<string, QuoteRequest>();
 
   constructor(seed: Creator[] = []) {
     seed.forEach((c) => this.creators.set(c.id, clone(c)));
@@ -192,5 +194,30 @@ export class MemoryRepo implements Repo {
     const used = this.galleryStorage.get(creatorId) ?? 0;
     if (bytes > 0 && used + bytes > quota) throw new ConflictError('Not enough gallery storage left');
     this.galleryStorage.set(creatorId, Math.max(0, used + bytes));
+  }
+
+  async putPartner(p: Partner) {
+    this.partners.set(p.id, structuredClone(p));
+  }
+  async getPartner(id: string) {
+    return structuredClone(this.partners.get(id) ?? null);
+  }
+  async listPartners() {
+    return [...this.partners.values()].map((p) => structuredClone(p));
+  }
+  async deletePartner(id: string) {
+    this.partners.delete(id);
+  }
+  async putQuoteRequest(q: QuoteRequest) {
+    this.quotes.set(q.id, structuredClone(q));
+  }
+  async getQuoteRequest(id: string) {
+    return structuredClone(this.quotes.get(id) ?? null);
+  }
+  async listQuoteRequests() {
+    return [...this.quotes.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)).map((q) => structuredClone(q));
+  }
+  async listQuoteRequestsForBooking(bookingId: string) {
+    return (await this.listQuoteRequests()).filter((q) => q.bookingId === bookingId);
   }
 }

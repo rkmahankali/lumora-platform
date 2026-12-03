@@ -29,6 +29,7 @@ import { HTTPException } from 'hono/http-exception';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ADMIN_GROUP } from './claims';
+import { registerPublicServiceRoutes, registerServiceRoutes } from './event-services';
 import { isCodeRequired, registerGalleryRoutes, registerPublicGalleryRoutes, type GalleryFiles } from './galleries';
 import { body, fail } from './http';
 import { ConflictError, type Repo } from './repo';
@@ -106,6 +107,7 @@ export function createApp({ repo, media, galleryFiles, authenticate, now = () =>
   });
 
   registerPublicGalleryRoutes(app, { repo, files: galleryFiles, now });
+  registerPublicServiceRoutes(app, { repo, now });
 
   // ── signed in ───────────────────────────────────────────────────────────
   app.use('*', async (c, next) => {
@@ -395,6 +397,7 @@ export function createApp({ repo, media, galleryFiles, authenticate, now = () =>
   });
 
   registerGalleryRoutes(app, { repo, files: galleryFiles, now, loadMe, loadBooking });
+  registerServiceRoutes(app, { repo, now, loadMe, loadBooking });
 
   return app;
 }

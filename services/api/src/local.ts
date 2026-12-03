@@ -7,6 +7,7 @@ import type { GalleryFiles } from './galleries';
 import { buildZip } from './zip-build';
 import { devAuthenticate } from './dev-auth';
 import { MemoryRepo } from './memory-repo';
+import { samplePartners } from './sample-partners';
 import { loadSeedCreators } from './seed-data';
 
 // Local dev server: in-memory data seeded from the prototype, and unsigned `dev:` tokens instead of Cognito.
@@ -49,7 +50,9 @@ const galleryFiles: GalleryFiles = {
   },
 };
 
-const api = createApp({ repo: new MemoryRepo(loadSeedCreators()), media, galleryFiles, authenticate: (c) => devAuthenticate(c, adminEmails) });
+const repo = new MemoryRepo(loadSeedCreators());
+for (const p of samplePartners()) void repo.putPartner(p);
+const api = createApp({ repo, media, galleryFiles, authenticate: (c) => devAuthenticate(c, adminEmails) });
 const app = new Hono()
   .use('*', cors())
   .post('/dev-media', async (c) => {

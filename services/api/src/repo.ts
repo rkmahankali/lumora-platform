@@ -1,4 +1,4 @@
-import type { Booking, ContentRecord, Creator, CrewRole, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, CrewRole, Partner, QuoteRequest, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 
 export interface CreatorFilter {
   city?: string;
@@ -69,6 +69,17 @@ export interface Repo {
   getGalleryStorage(creatorId: string): Promise<number>;
   /** Adds `bytes` (negative to release) to a creator's storage; throws ConflictError if it would pass `quota`. */
   reserveGalleryStorage(creatorId: string, bytes: number, quota: number): Promise<void>;
+
+  // Event services from Lumora Partners
+  putPartner(p: Partner): Promise<void>;
+  getPartner(id: string): Promise<Partner | null>;
+  listPartners(): Promise<Partner[]>;
+  deletePartner(id: string): Promise<void>;
+  putQuoteRequest(q: QuoteRequest): Promise<void>;
+  getQuoteRequest(id: string): Promise<QuoteRequest | null>;
+  /** Newest first. */
+  listQuoteRequests(): Promise<QuoteRequest[]>;
+  listQuoteRequestsForBooking(bookingId: string): Promise<QuoteRequest[]>;
 }
 
 export type GalleryCounter = 'itemCount' | 'bytes' | 'views' | 'downloads';

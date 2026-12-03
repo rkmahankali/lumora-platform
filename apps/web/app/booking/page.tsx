@@ -7,11 +7,15 @@ import {
   OCCASIONS,
   STATUS_LABELS,
   CREW_ROLES,
+  QUOTE_STATUSES,
+  SERVICE_CATEGORIES,
   type Booking,
   type Rating,
+  type ServiceCategory,
 } from '@lumora/shared';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { QuoteConsent, serviceImage, ServicePicker } from '@/components/EventServices';
 import { TrackingMap } from '@/components/TrackingMap';
 import { BackLink, ErrorText, RequireAuth, StatusBadge, Timeline } from '@/components/ui';
 import { useLoad, useRuntime } from '@/lib/runtime';
@@ -75,6 +79,7 @@ function BookingInner() {
 
         <aside className="stack">
           <BookingGalleries bookingId={booking.id} isClient={isClient} status={booking.status} />
+          {isClient && !['declined', 'cancelled'].includes(booking.status) && <EventChecklist booking={booking} />}
           {member && (
             <div className="card stack">
               <h3>Your job</h3>
@@ -110,6 +115,68 @@ function BookingInner() {
         </aside>
       </div>
     </main>
+  );
+}
+
+/** The rest of the event: services the client asked partners to quote for, and the ones they still could. */
+function EventChecklist({ booking }: { booking: Booking }) {
+  const { api } = useRuntime();
+  const { data, reload } = useLoad((a) => a.bookingQuotes(booking.id), [booking.id]);
+  const [picked, setPicked] = useState<ServiceCategory[]>([]);
+  const [phone, setPhone] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const requested = (data?.quotes ?? []).flatMap((q) => q.matches.map((m) => ({ ...m, status: q.status })));
+  const done = requested.map((r) => r.category);
+  if (!data) return null;
+
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.requestQuotes({ bookingId: booking.id, categories: picked, phone, consent: true });
+      setPicked([]);
+      setConsent(false);
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card stack">
+      <div>
+        <h3 style={{ margin: 0 }}>Plan the rest of your event</h3>
+        <p className="faint" style={{ margin: '4px 0 0' }}>Quotes from vetted Lumora Partners. Nothing is booked until you say yes to them.</p>
+      </div>
+      {requested.map((r) => (
+        <div key={r.category} className="svc-row">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={serviceImage(r.category)} alt="" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong>{SERVICE_CATEGORIES[r.category].name}</strong>
+            <div className="faint">
+              {r.partners.length ? `Quotes requested from ${r.partners.join(', ')}` : 'Quotes requested · we’re finding partners near you'}
+            </div>
+          </div>
+          <span className={`badge ${r.status === 'closed' ? 'plain' : 'ok'}`}>{r.status === 'new' ? 'Requested' : QUOTE_STATUSES[r.status]}</span>
+        </div>
+      ))}
+      <ServicePicker occasion={booking.occasion} selected={picked} onChange={setPicked} exclude={done} limit={done.length ? 3 : 4} />
+      {picked.length > 0 && (
+        <>
+          <QuoteConsent phone={phone} onPhone={setPhone} consent={consent} onConsent={setConsent} />
+          <ErrorText error={error} />
+          <button className="btn gold" onClick={send} disabled={busy || !consent}>
+            {busy ? 'Sending…' : `Get quotes for ${picked.length} service${picked.length > 1 ? 's' : ''}`}
+          </button>
+        </>
+      )}
+      <a className="faint" href="/services/">Browse all event services →</a>
+    </div>
   );
 }
 

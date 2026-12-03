@@ -12,7 +12,7 @@ import {
   type BatchGetCommandOutput,
   type QueryCommandInput,
 } from '@aws-sdk/lib-dynamodb';
-import type { Booking, ContentRecord, Creator, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
+import type { Booking, ContentRecord, Creator, Partner, QuoteRequest, Gallery, GalleryItem, GalleryVisitorFavourites, LocationPing, Message, Rating, UserProfile } from '@lumora/shared';
 import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type GalleryCounter, type GallerySettingsPatch, type Party, type Repo } from './repo';
 
 /*
@@ -32,6 +32,9 @@ import { ConflictError, matchesFilter, partiesOf, type CreatorFilter, type Galle
  *   GALTOKEN#<token>  META                     share link → gallery id
  *   BOOKING#<id>  GALLERY#<galleryId>          galleries delivering a booking
  *   CREATOR#<id>  GALSTORAGE                   bytes the creator's galleries use
+ *   PARTNER#<id>  PROFILE                      event-services partner   (gsi1: PARTNERS / <category>#<id>)
+ *   QUOTE#<id>    META                         quote request            (gsi1: QUOTES / <createdAt>#<id>)
+ *   BOOKING#<id>  QUOTE#<quoteId>              quote requests for a booking
  */
 
 const KEY_ATTRS = ['pk', 'sk', 'gsi1pk', 'gsi1sk'] as const;
@@ -404,5 +407,42 @@ export class DynamoRepo implements Repo {
       if (isConditionFailure(e)) throw new ConflictError('Not enough gallery storage left');
       throw e;
     }
+  }
+
+  // ── event services ─────────────────────────────────────────────────────
+  async putPartner(p: Partner) {
+    await this.db.send(new PutCommand({ TableName: this.table, Item: { pk: `PARTNER#${p.id}`, sk: 'PROFILE', gsi1pk: 'PARTNERS', gsi1sk: `${p.category}#${p.id}`, ...p } }));
+  }
+  getPartner(id: string) {
+    return this.get<Partner>(`PARTNER#${id}`, 'PROFILE');
+  }
+  async listPartners() {
+    const items = await this.queryAll({ IndexName: 'gsi1', KeyConditionExpression: 'gsi1pk = :pk', ExpressionAttributeValues: { ':pk': 'PARTNERS' } });
+    return items.map((it) => strip<Partner>(it)!);
+  }
+  async deletePartner(id: string) {
+    await this.db.send(new DeleteCommand({ TableName: this.table, Key: { pk: `PARTNER#${id}`, sk: 'PROFILE' } }));
+  }
+  async putQuoteRequest(q: QuoteRequest) {
+    await this.db.send(
+      new TransactWriteCommand({
+        TransactItems: [
+          { Put: { TableName: this.table, Item: { pk: `QUOTE#${q.id}`, sk: 'META', gsi1pk: 'QUOTES', gsi1sk: `${q.createdAt}#${q.id}`, ...q } } },
+          ...(q.bookingId ? [{ Put: { TableName: this.table, Item: { pk: `BOOKING#${q.bookingId}`, sk: `QUOTE#${q.id}`, quoteId: q.id } } }] : []),
+        ],
+      }),
+    );
+  }
+  getQuoteRequest(id: string) {
+    return this.get<QuoteRequest>(`QUOTE#${id}`, 'META');
+  }
+  async listQuoteRequests() {
+    const items = await this.queryAll({ IndexName: 'gsi1', KeyConditionExpression: 'gsi1pk = :pk', ExpressionAttributeValues: { ':pk': 'QUOTES' }, ScanIndexForward: false });
+    return items.map((it) => strip<QuoteRequest>(it)!);
+  }
+  async listQuoteRequestsForBooking(bookingId: string) {
+    const refs = await this.queryPrefix(`BOOKING#${bookingId}`, 'QUOTE#');
+    const quotes = await this.batchGet<QuoteRequest>(refs.map((r) => ({ pk: `QUOTE#${r.quoteId}`, sk: 'META' })));
+    return quotes.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 }
