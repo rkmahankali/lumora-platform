@@ -1,5 +1,6 @@
 'use client';
 
+import { AuthError } from '@lumora/shared';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { ErrorText } from '@/components/ui';
@@ -56,7 +57,16 @@ function SignInInner() {
             const { needsConfirmation } = await auth.signUp(email, password, name);
             if (needsConfirmation) return setStep('confirm');
           } else {
-            await auth.signIn(email, password);
+            try {
+              await auth.signIn(email, password);
+            } catch (e) {
+              // Sign-up was started but the email code never entered: send a fresh code and ask for it.
+              if (e instanceof AuthError && e.code === 'UserNotConfirmedException') {
+                await auth.resendCode(email);
+                return setStep('confirm');
+              }
+              throw e;
+            }
           }
           done();
         })}>

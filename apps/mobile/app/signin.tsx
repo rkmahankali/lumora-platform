@@ -1,3 +1,4 @@
+import { AuthError } from '@lumora/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
@@ -57,7 +58,16 @@ export default function SignIn() {
                   const { needsConfirmation } = await auth.signUp(email.trim(), password, name);
                   if (needsConfirmation) return setStep('confirm');
                 } else {
-                  await auth.signIn(email.trim(), password);
+                  try {
+                    await auth.signIn(email.trim(), password);
+                  } catch (e) {
+                    // Sign-up was started but never confirmed: send a fresh code and ask for it.
+                    if (e instanceof AuthError && e.code === 'UserNotConfirmedException') {
+                      await auth.resendCode(email.trim());
+                      return setStep('confirm');
+                    }
+                    throw e;
+                  }
                 }
                 done();
               })
